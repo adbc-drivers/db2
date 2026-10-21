@@ -1,0 +1,281 @@
+# IBM Db2 ADBC Driver
+
+Query **IBM Db2** from Python, R, Go, C++, and any other language with an [ADBC](https://arrow.apache.org/adbc/) driver manager. Query results arrive as **Apache Arrow**, landing straight into PyArrow, Pandas, or Polars with zero row-by-row conversion overhead.
+
+The driver is a C++17 native shared library leveraging the IBM Db2 Call Level Interface (`libdb2` / `clidriver`).
+
+---
+
+## Supported today
+
+| | |
+|---|---|
+| **Connections** | TCP/IP (`PROTOCOL=TCPIP`) and Encrypted TLS/SSL (`SECURITY=SSL`) |
+| **Authentication** | Standard Db2 credentials (`UID` / `PWD`), Kerberos, and Client SSL Certificates / Key Database (`.kdb`, `.arm`, `.sth`) |
+| **Target Databases** | IBM Db2 on Linux, UNIX, and Windows (LUW) 11.5 / 12.1+, Db2 for z/OS, and Db2 on Cloud |
+| **Platforms** | Linux x86_64/aarch64 (glibc 2.28+), macOS arm64/x86_64 |
+| **ADBC Standard** | ADBC 1.0.0 / 1.1.0 C API (see [Feature & Type Support](#feature--type-support)) |
+
+---
+
+## Quickstart
+
+### 1. Prerequisites & Installation
+
+The native driver depends on the Db2 CLI driver (`clidriver`), which is automatically provided by `ibm_db`.
+
+```bash
+# 1. Build binary wheel from local source (automatically handles all build dependencies)
+pip wheel python/ -w dist/
+
+# 2. Install the built wheel
+pip install dist/adbc_driver_db2-*.whl
+```
+
+### 2. Run a Query
+
+```python
+import adbc_driver_db2
+import pyarrow as pa
+
+uri = "DATABASE=testdb;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP;UID=db2inst1;PWD=password"
+
+with adbc_driver_db2.connect(uri) as conn:
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 AS ID, 'Hello Db2' AS GREETING FROM SYSIBM.SYSDUMMY1")
+        table: pa.Table = cur.fetch_arrow_table()
+        print(table)
+```
+
+```text
+pyarrow.Table
+ID: int32
+GREETING: string
+----
+ID: [[1]]
+GREETING: [["Hello Db2"]]
+```
+
+---
+
+## Common tasks
+
+### Fetch results
+
+```python
+cur.execute("SELECT * FROM CUSTOMER_DATA")
+
+# Read entire result set into PyArrow Table or Pandas DataFrame
+table = cur.fetch_arrow_table()  # pyarrow.Table
+df = cur.fetch_df()              # pandas.DataFrame
+
+# Large query result? Stream it batch-by-batch without loading all into memory:
+cur.execute("SELECT * FROM LARGE_FACT_TABLE")
+for batch in cur.fetch_record_batch():
+    process(batch)
+```
+
+### Load Arrow data into a table (Bulk Ingestion)
+
+`adbc_ingest` uploads an entire Arrow Table directly into Db2 using parameterized array bindings:
+
+```python
+import pyarrow as pa
+
+table = pa.table({
+    "ID": pa.array([1, 2, 3], pa.int32()),
+    "NAME": pa.array(["Alice", "Bob", "Charlie"], pa.string()),
+    "BALANCE": pa.array(["1000.50", "2500.00", "750.25"], pa.string()),
+})
+
+with adbc_driver_db2.connect(uri) as conn:
+    with conn.cursor() as cur:
+        # Modes: "create", "append", "create_append", or "replace"
+        cur.adbc_ingest("CUSTOMERS", table, mode="replace")
+        conn.commit()
+```
+
+### Query parameters & Prepared statements
+
+Use standard SQL positional placeholders (`?`). Values and types are bound natively without string interpolation:
+
+```python
+cur.execute("SELECT * FROM CUSTOMERS WHERE ID = ? AND BALANCE > ?", (1, "500.00"))
+print(cur.fetch_arrow_table())
+```
+
+### Transactions
+
+`adbc_driver_db2.connect()` has autocommit disabled by default (as required by PEP 249):
+
+```python
+cur.execute("INSERT INTO CUSTOMERS (ID, NAME) VALUES (?, ?)", (4, "Diana"))
+conn.commit()  # or conn.rollback()
+```
+
+To run statements in autocommit mode, pass `autocommit=True` or configure the connection options:
+
+```python
+with adbc_driver_db2.connect(uri, conn_kwargs={"adbc.connection.autocommit": "true"}) as conn:
+    ...
+```
+
+### SSL / TLS Encrypted Connections
+
+Connect securely to SSL-enabled Db2 instances using server certificates (`.arm`) or IBM GSKit key databases (`.kdb`):
+
+```python
+import adbc_driver_db2
+
+ssl_uri = "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
+
+conn = adbc_driver_db2.connect(
+    ssl_uri,
+    db_kwargs={
+        adbc_driver_db2.DatabaseOptions.SSL_SECURITY: "SSL",
+        adbc_driver_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
+    }
+)
+```
+
+### Explore metadata
+
+```python
+conn.adbc_get_table_schema("CUSTOMERS")          # pyarrow.Schema
+conn.adbc_get_objects(depth="columns")           # catalogs -> schemas -> tables -> columns
+conn.adbc_get_table_types()                      # TABLE, VIEW, MATERIALIZED QUERY TABLE, ...
+conn.adbc_get_info()                             # Driver and Db2 server properties
+```
+
+---
+
+## Options
+
+Pass these options in `db_kwargs` or `conn_kwargs`:
+
+| Key | Constant | Description |
+|-----|----------|-------------|
+| `uri` | `DatabaseOptions.URI` | **Required.** Db2 CLI DSN connection string (`DATABASE=...;HOSTNAME=...;PORT=...`) |
+| `adbc.connection.autocommit` | `Option.AUTOCOMMIT` | Set autocommit mode (`"true"` or `"false"`) |
+| `adbc.db2.ssl.security` | `DatabaseOptions.SSL_SECURITY` | Set to `"SSL"` for TLS/SSL connections |
+| `adbc.db2.ssl.server_certificate` | `DatabaseOptions.SSL_SERVER_CERT` | Path to server ARM certificate (`.arm`) |
+| `adbc.db2.ssl.client_keystoredb` | `DatabaseOptions.SSL_CLIENT_KEYSTOREDB` | Path to GSKit client keystore (`.kdb`) |
+| `adbc.db2.ssl.client_keystash` | `DatabaseOptions.SSL_CLIENT_KEYSTASH` | Path to GSKit keystore password stash file (`.sth`) |
+
+---
+
+## Feature & Type Support
+
+### Features
+
+| Feature | IBM Db2 ADBC Driver |
+|---|---|
+| Bulk Ingestion: Create | ✅ |
+| Bulk Ingestion: Append | ✅ |
+| Bulk Ingestion: Create/Append | ✅ |
+| Bulk Ingestion: Replace | ✅ (via `DROP TABLE IF EXISTS`) |
+| Bulk Ingestion: Target Schema | ✅ (`"schema"."table"`) |
+| Catalog (GetObjects): depth=catalogs | ✅ |
+| Catalog (GetObjects): depth=db_schemas | ✅ |
+| Catalog (GetObjects): depth=tables | ✅ |
+| Catalog (GetObjects): depth=columns (all) | ✅ |
+| Get Table Schema | ✅ |
+| Prepared Statements & Parameter Binding | ✅ |
+| Transactions (`commit` / `rollback`) | ✅ |
+| Streaming results as Arrow RecordBatches | ✅ |
+| Large Object (LOB) chunked streaming (`CLOB`, `BLOB`, `DBCLOB`) | ✅ (64 KiB chunks) |
+| Graphic / WCHAR UCS-2LE to UTF-8 transcoding | ✅ (Automatic) |
+| SSL / TLS Encryption (GSKit / Server ARM) | ✅ |
+| Row count after DML (`rowcount`) | ✅ (via `SQLRowCount`) |
+
+### Types
+
+#### Database to Arrow
+
+| Db2 SQL Type | Apache Arrow Type | Notes |
+|---|---|---|
+| `SMALLINT` | `int16` | Fixed-width zero copy |
+| `INTEGER` / `INT` | `int32` | Fixed-width zero copy |
+| `BIGINT` | `int64` | Fixed-width zero copy |
+| `REAL` / `FLOAT` | `float` | 32-bit floating point |
+| `DOUBLE` | `double` | 64-bit floating point |
+| `DECIMAL(p, s)` / `NUMERIC(p, s)` | `string` / `decimal128(p, s)` | Stored with exact precision |
+| `DECFLOAT` | `string` | Decimal floating point |
+| `CHAR(n)` / `VARCHAR(n)` / `LONG VARCHAR` | `string` | UTF-8 encoded |
+| `GRAPHIC(n)` / `VARGRAPHIC(n)` / `LONG VARGRAPHIC` | `string` | Auto-transcoded from UCS-2LE to UTF-8 |
+| `CLOB` / `DBCLOB` | `string` | Streamed via `SQLGetData` (64 KiB chunks) |
+| `BINARY(n)` / `VARBINARY(n)` / `LONG VARBINARY` | `binary` | Raw binary |
+| `BLOB` | `binary` | Streamed via `SQLGetData` (64 KiB chunks) |
+| `DATE` | `date32[day]` | Days since Unix epoch |
+| `TIME` | `time32[s]` | Seconds since midnight |
+| `TIMESTAMP(p)` | `timestamp[us, tz=UTC]` | Microsecond precision |
+| `BOOLEAN` | `bool` | 1-bit boolean |
+| `XML` | `string` | Serialized XML text |
+
+#### Arrow to Database (Ingest & Bind)
+
+| Arrow Type | Db2 Ingest DDL Type | Parameter Bind Support |
+|---|---|---|
+| `bool` | `BOOLEAN` | ✅ |
+| `int8`, `int16` | `SMALLINT` | ✅ |
+| `int32`, `uint8`, `uint16` | `INTEGER` | ✅ |
+| `int64`, `uint32`, `uint64` | `BIGINT` | ✅ |
+| `float` | `REAL` | ✅ |
+| `double` | `DOUBLE` | ✅ |
+| `string`, `large_string` | `VARCHAR(32672)` | ✅ |
+| `binary`, `large_binary` | `VARBINARY(32672)` | ✅ |
+| `date32`, `date64` | `DATE` | ✅ |
+| `time32`, `time64` | `TIME` | ✅ |
+| `timestamp` (all units) | `TIMESTAMP` | ✅ |
+| `decimal128(p, s)` | `DECIMAL(p, s)` | ✅ |
+| `null` | (type-inferred) | ✅ as `NULL` |
+
+---
+
+## Troubleshooting
+
+| Error | Cause & Fix |
+|-------|-------------|
+| `SQL30081N / Communication link failure` | Verify Db2 is running and hostname/port are reachable. |
+| `SQL0204N / Table not found` | Check schema qualification or exact case (Db2 identifiers default to uppercase unless quoted). |
+| `Cannot locate libadbc_driver_db2` | Install the driver wheel or set `export ADBC_DB2_DRIVER=/path/to/libadbc_driver_db2.dylib`. |
+| `IBM Db2 CLI headers or library not found` | Install `pip install ibm_db` to supply `clidriver` or set `IBM_DB_HOME`. |
+| `SSL Handshake / Certificate failed` | Set `adbc.db2.ssl.server_certificate` pointing to your `.arm` file or provide `client_keystoredb`. |
+
+---
+
+## Build from source
+
+### 1. Build C++ Native Driver
+
+```bash
+# Configure with CMake & Ninja
+cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DADBC_BUILD_SHARED=ON \
+  -DADBC_BUILD_STATIC=ON \
+  -DADBC_BUILD_TESTS=ON \
+  -DADBC_BUILD_BENCHMARKS=ON
+
+# Compile
+cmake --build build
+
+# Run unit tests (offline, no Db2 instance required)
+ctest --test-dir build -R "Db2TypeMappingTest.*|Db2DateUtilTest.*" --output-on-failure
+```
+
+### 2. Build Python Wheel
+
+```bash
+pip wheel python/ -w dist/
+# or: python -m build --wheel python/ -o dist/
+
+pip install dist/adbc_driver_db2-*.whl
+```
+
+---
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE.txt).
+See [NOTICE.txt](NOTICE.txt) for details and third-party notices.

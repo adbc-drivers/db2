@@ -1,0 +1,14 @@
+ADBC Db2 Driver
+Copyright (c) 2026 ADBC Drivers Contributors
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+
+Portions of this software were originally derived from the
+Apache Arrow ADBC project (https://github.com/apache/arrow-adbc).
+
+This product includes nanoarrow (https://github.com/apache/arrow-nanoarrow),
+licensed under the Apache License 2.0.
+
+This product includes {fmt} (https://github.com/fmtlib/fmt),
+licensed under the MIT License.

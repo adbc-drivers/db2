@@ -1,0 +1,34 @@
+build/
+cmake-build-*/
+.DS_Store
+*.o
+*.a
+*.dylib
+*.so
+CMakeCache.txt
+CMakeFiles/
+
+# Environment & credentials
+.env
+.env.*
+
+# Distribution artifacts & built wheels
+dist/
+*.whl
+*.egg-info/
+
+# Local manual test / demo scripts with URI configs
+read_table.py
+ingest_verify.py
+customer_demo.py
+customer_ingest.py
+speed_benchmark.py
+benchmark_comparison.py
+test_ssl_connect.py
+wchar_test.py
+wheel_verify.py
+arrow_update_drop_test.py
+
+# Internal agent & session context
+.bob/
+_context/

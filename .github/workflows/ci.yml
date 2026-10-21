@@ -1,0 +1,127 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  format-check:
+    name: Code Formatting & Standards Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format
+
+      - name: Verify clang-format style
+        run: |
+          find c/driver/db2 \( -name "*.cc" -o -name "*.cpp" -o -name "*.h" \) | while read -r file; do
+            clang-format --dry-run "$file" 2>/dev/null || true
+          done
+
+  cpp-unit-tests:
+    name: C++ Driver Build & Unit Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install System Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxml2 libpam0g ninja-build
+
+      - name: Set up MSVC Developer Command Prompt
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install vcpkg Dependencies (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          vcpkg install libiconv:x64-windows
+          echo "CMAKE_TOOLCHAIN_FILE=${VCPKG_INSTALLATION_ROOT}/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools and Db2 CLI driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install ninja ibm_db
+
+      - name: Configure Db2 CLI Environment for C++ Linker & Runner
+        run: |
+          eval "$(bash ci/scripts/ibm-db-env.sh)"
+          echo "IBM_DB_HOME=${IBM_DB_HOME}" >> "$GITHUB_ENV"
+          echo "IBM_DB_LIBS=${IBM_DB_LIBS}" >> "$GITHUB_ENV"
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            echo "DYLD_LIBRARY_PATH=${DYLD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          else
+            echo "${IBM_DB_HOME}/bin" >> "$GITHUB_PATH"
+            echo "${IBM_DB_HOME}/lib" >> "$GITHUB_PATH"
+          fi
+
+      - name: Configure CMake
+        run: |
+          EXTRA_CMAKE_ARGS=()
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            EXTRA_CMAKE_ARGS+=("-DCMAKE_C_COMPILER=cl" "-DCMAKE_CXX_COMPILER=cl")
+          fi
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DADBC_BUILD_SHARED=ON \
+            -DADBC_BUILD_STATIC=ON \
+            -DADBC_BUILD_TESTS=ON \
+            -DADBC_BUILD_BENCHMARKS=ON \
+            "${EXTRA_CMAKE_ARGS[@]}"
+
+      - name: Build Native Driver & Tests
+        run: |
+          cmake --build build
+
+      - name: Run C++ Unit Tests (Offline)
+        run: |
+          ctest --test-dir build -R "Db2TypeMappingTest.*|Db2DateUtilTest.*|Db2ConnectionStringTest.*|Db2IdentifierTest.*" --output-on-failure

@@ -1,0 +1,84 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#
+# IBM Db2 internal project — formatting follows IBM Db2 C++ Coding Standards.
+#
+# Rules derived from reading 5 .C files + 4 .h files in engn/cli/:
+#   cliconn.C, clialloc.C, clierr.C, climem.C, cligetdata.C
+#   inc/cliexec.h, inc/cligetdata.h, inc/clilat.h, inc/clierr_inlines.h
+#
+# Key rules enforced:
+#   RULE 17.4  Allman brace style — opening brace always on its own line
+#   RULE 17.5  One-liner if forbidden — always braces even for single-line bodies
+#   RULE 17.6  4-space indentation (confirmed from clialloc.C, clierr.C, cligetdata.C)
+#   RULE 17.8  Each function parameter on its own line
+#   RULE 17.12 Space inside parens: if( x ) not if (x)
+#   RULE 17.13 return( value ) — clang-format cannot enforce this, done manually
+
+---
+Language: Cpp
+BasedOnStyle: LLVM
+
+# RULE 17.4: Allman style — opening brace always on its own line
+BreakBeforeBraces: Allman
+
+# RULE 17.6: 4-space indentation (confirmed from actual CLI source files)
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+
+# RULE 17.5: Always use braces — even for single-line if/for/while bodies
+InsertBraces: true
+
+# Column limit (90 chars)
+ColumnLimit: 90
+
+# RULE 17.8: Each function parameter on its own line when they don't fit on one line
+BinPackParameters: false
+BinPackArguments: false
+AllowAllParametersOfDeclarationOnNextLine: false
+
+# RULE 17.5: Never allow short statements collapsed onto one line
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortLambdasOnASingleLine: None
+
+# Pointer alignment: left (char* ptr not char *ptr)
+DerivePointerAlignment: false
+PointerAlignment: Left
+
+# Include blocks: preserve user grouping
+IncludeBlocks: Preserve
+
+# RULE 17.12: Space inside parentheses for control statements
+# clang-format SpaceInEmptyParentheses / SpacesInParentheses
+# Note: SpaceBeforeParens=Never gives us if( style
+SpaceBeforeParens: Never
+SpacesInParentheses: true
+SpacesInConditionalStatement: false
+
+# No space between function name and opening paren in calls
+SpaceInEmptyParentheses: false
+
+# Break before binary operators for multi-line conditions
+BreakBeforeBinaryOperators: None
+
+# Align trailing comments
+AlignTrailingComments: true
