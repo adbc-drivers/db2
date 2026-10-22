@@ -351,7 +351,7 @@ Status Db2ResultReader::Inspect()
     rc = SQLSetStmtAttr(
              hstmt_,
              SQL_ATTR_ROW_ARRAY_SIZE,
-             reinterpret_cast<SQLPOINTER>( batch_size_ ),
+             reinterpret_cast<SQLPOINTER>( static_cast<uintptr_t>( batch_size_ ) ),
              DB2ADBC_ATTR_LEN_IGNORED );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
@@ -1068,7 +1068,7 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                         }
                         else if( ind >= 0 )
                         {
-                            len = std::min(
+                            len = ( std::min )(
                                 static_cast<size_t>( ind ),
                                 static_cast<size_t>( cb.element_size - 1 ) );
                         }
@@ -1151,7 +1151,7 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                         }
                         else if( ind >= 0 )
                         {
-                            len = std::min(
+                            len = ( std::min )(
                                 static_cast<size_t>( ind ),
                                 static_cast<size_t>( cb.element_size ) );
                         }

@@ -4,7 +4,7 @@ This file provides guidance to agents when working with code in this repository.
 
 ## Context
 
-This repository contains the C++17 ADBC (Arrow Database Connectivity) driver for IBM Db2 and its companion Python package (`adbc_driver_db2`).
+This repository contains the C++17 ADBC (Arrow Database Connectivity) driver for IBM Db2 and its companion Python package (`adbc_driver_ibm_db2`).
 The native C++ driver implementation lives in `c/driver/db2/` and the Python package is in `python/`.
 
 ---

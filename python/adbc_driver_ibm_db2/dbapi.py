@@ -14,7 +14,7 @@
 
 """DB-API 2.0-compatible wrapper for the ADBC Db2 driver."""
 
-from adbc_driver_db2 import (
+from adbc_driver_ibm_db2 import (
     DatabaseOptions,
     connect,
 )

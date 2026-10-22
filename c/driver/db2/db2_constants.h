@@ -25,6 +25,11 @@
 #define DB2ADBC_ATTR_LEN_IGNORED     0
 
 /*
+ *  SQL_ATTR_PARAMSET_SIZE value for the default row-at-a-time bind mode.
+ */
+#define DB2ADBC_PARAMSET_SIZE_SINGLE 1
+
+/*
  *  Output connection string buffer size for SQLDriverConnect.
  *
  *  SQLDriverConnect writes the completed connection string into an

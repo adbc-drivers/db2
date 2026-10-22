@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# pyproject.toml — build configuration for adbc_driver_db2 Python wheel.
+# pyproject.toml — build configuration for adbc_driver_ibm_db2 Python wheel.
 #
 # Build system: scikit-build-core
 #   - Invokes CMake to compile the C++ driver from source
@@ -36,8 +36,8 @@ build-backend = "scikit_build_core.build"
 # Package metadata
 # ---------------------------------------------------------------------------
 [project]
-name            = "adbc-driver-db2"
-version         = "0.0.1"
+name            = "adbc-driver-ibm-db2"
+version         = "0.1.0b1"
 description     = "ADBC driver for IBM Db2"
 readme          = "README.md"
 license         = { text = "Apache-2.0" }
@@ -104,10 +104,10 @@ build.targets = ["adbc_driver_db2_shared"]
 
 # Python source files — relative to pyproject.toml (which is in python/).
 # scikit-build-core copies these into the wheel under their directory name.
-wheel.packages = ["adbc_driver_db2"]
+wheel.packages = ["adbc_driver_ibm_db2"]
 
 # CMake install() destinations are relative to the wheel's platlib root.
-# DESTINATION adbc_driver_db2 in CMakeLists places .dylib alongside the
+# DESTINATION adbc_driver_ibm_db2 in CMakeLists places .dylib alongside the
 # Python files — exactly where _driver_path() looks via importlib.resources.
 wheel.install-dir = "."
 

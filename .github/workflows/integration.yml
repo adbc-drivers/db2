@@ -111,11 +111,11 @@ jobs:
           eval "$(bash ci/scripts/ibm-db-env.sh)"
           export ADBC_DB2_DRIVER="${{ github.workspace }}/build/c/driver/db2/libadbc_driver_db2.so"
           python -c "
-          import adbc_driver_db2.dbapi
+          import adbc_driver_ibm_db2.dbapi
           import os
 
           uri = os.environ['ADBC_DB2_TEST_URI']
-          conn = adbc_driver_db2.dbapi.connect(uri)
+          conn = adbc_driver_ibm_db2.dbapi.connect(uri)
           with conn.cursor() as cur:
               cur.execute('SELECT 1 FROM SYSIBM.SYSDUMMY1')
               res = cur.fetchone()

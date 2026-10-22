@@ -29,18 +29,21 @@ The native driver depends on the Db2 CLI driver (`clidriver`), which is automati
 pip wheel python/ -w dist/
 
 # 2. Install the built wheel
-pip install dist/adbc_driver_db2-*.whl
+pip install dist/adbc_driver_ibm_db2-*.whl
+
+# Or, from PyPI (beta pre-release, so --pre is required):
+pip install --pre adbc-driver-ibm-db2
 ```
 
 ### 2. Run a Query
 
 ```python
-import adbc_driver_db2
+import adbc_driver_ibm_db2
 import pyarrow as pa
 
 uri = "DATABASE=testdb;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP;UID=db2inst1;PWD=password"
 
-with adbc_driver_db2.connect(uri) as conn:
+with adbc_driver_ibm_db2.connect(uri) as conn:
     with conn.cursor() as cur:
         cur.execute("SELECT 1 AS ID, 'Hello Db2' AS GREETING FROM SYSIBM.SYSDUMMY1")
         table: pa.Table = cur.fetch_arrow_table()
@@ -88,7 +91,7 @@ table = pa.table({
     "BALANCE": pa.array(["1000.50", "2500.00", "750.25"], pa.string()),
 })
 
-with adbc_driver_db2.connect(uri) as conn:
+with adbc_driver_ibm_db2.connect(uri) as conn:
     with conn.cursor() as cur:
         # Modes: "create", "append", "create_append", or "replace"
         cur.adbc_ingest("CUSTOMERS", table, mode="replace")
@@ -106,7 +109,7 @@ print(cur.fetch_arrow_table())
 
 ### Transactions
 
-`adbc_driver_db2.connect()` has autocommit disabled by default (as required by PEP 249):
+`adbc_driver_ibm_db2.connect()` has autocommit disabled by default (as required by PEP 249):
 
 ```python
 cur.execute("INSERT INTO CUSTOMERS (ID, NAME) VALUES (?, ?)", (4, "Diana"))
@@ -116,7 +119,7 @@ conn.commit()  # or conn.rollback()
 To run statements in autocommit mode, pass `autocommit=True` or configure the connection options:
 
 ```python
-with adbc_driver_db2.connect(uri, conn_kwargs={"adbc.connection.autocommit": "true"}) as conn:
+with adbc_driver_ibm_db2.connect(uri, conn_kwargs={"adbc.connection.autocommit": "true"}) as conn:
     ...
 ```
 
@@ -125,15 +128,15 @@ with adbc_driver_db2.connect(uri, conn_kwargs={"adbc.connection.autocommit": "tr
 Connect securely to SSL-enabled Db2 instances using server certificates (`.arm`) or IBM GSKit key databases (`.kdb`):
 
 ```python
-import adbc_driver_db2
+import adbc_driver_ibm_db2
 
 ssl_uri = "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
 
-conn = adbc_driver_db2.connect(
+conn = adbc_driver_ibm_db2.connect(
     ssl_uri,
     db_kwargs={
-        adbc_driver_db2.DatabaseOptions.SSL_SECURITY: "SSL",
-        adbc_driver_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
+        adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY: "SSL",
+        adbc_driver_ibm_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
     }
 )
 ```
@@ -270,7 +273,7 @@ ctest --test-dir build -R "Db2TypeMappingTest.*|Db2DateUtilTest.*" --output-on-f
 pip wheel python/ -w dist/
 # or: python -m build --wheel python/ -o dist/
 
-pip install dist/adbc_driver_db2-*.whl
+pip install dist/adbc_driver_ibm_db2-*.whl
 ```
 
 ---

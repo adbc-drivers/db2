@@ -87,6 +87,12 @@ jobs:
           pip install build wheel scikit-build-core ninja ibm_db pyarrow adbc-driver-manager
 
       - name: Build Python Wheel
+        env:
+          # On Windows, lingering MSBuild worker nodes keep the temporary build
+          # directory locked, so cleanup fails with PermissionError even though
+          # the wheel was built.  Disable node reuse and build in a fixed dir.
+          MSBUILDDISABLENODEREUSE: "1"
+          SKBUILD_BUILD_DIR: build-skbuild
         run: |
           python -m build --wheel --no-isolation python/ -o dist/
 
@@ -97,10 +103,10 @@ jobs:
       - name: Verify Driver Module & Dynamic Loading
         run: |
           python -c "
-          import adbc_driver_db2
-          import adbc_driver_db2.dbapi
-          driver_path = adbc_driver_db2._driver_path()
-          print(f'Successfully loaded adbc_driver_db2 from: {driver_path}')
+          import adbc_driver_ibm_db2
+          import adbc_driver_ibm_db2.dbapi
+          driver_path = adbc_driver_ibm_db2._driver_path()
+          print(f'Successfully loaded adbc_driver_ibm_db2 from: {driver_path}')
           "
 
       - name: Archive Wheel Artifacts

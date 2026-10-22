@@ -988,8 +988,15 @@ TEST_F( Db2LiveFixture, IngestCreateAndInsert )
 
     rc = AdbcStatementSetOption(
              &stmt,
+             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
+             "ARROW_ADBC",
+             &err.err );
+    ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+    rc = AdbcStatementSetOption(
+             &stmt,
              ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ARROW_ADBC.ADBC_INGEST_TMP",
+             "ADBC_INGEST_TMP",
              &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
@@ -1059,8 +1066,15 @@ TEST_F( Db2LiveFixture, IngestAppend )
 
     rc = AdbcStatementSetOption(
              &stmt,
+             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
+             "ARROW_ADBC",
+             &err.err );
+    ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+    rc = AdbcStatementSetOption(
+             &stmt,
              ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ARROW_ADBC.ADBC_INGEST_TMP",
+             "ADBC_INGEST_TMP",
              &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
@@ -1130,8 +1144,15 @@ TEST_F( Db2LiveFixture, IngestReplace )
 
     rc = AdbcStatementSetOption(
              &stmt,
+             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
+             "ARROW_ADBC",
+             &err.err );
+    ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+    rc = AdbcStatementSetOption(
+             &stmt,
              ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ARROW_ADBC.ADBC_INGEST_TMP",
+             "ADBC_INGEST_TMP",
              &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
@@ -1191,8 +1212,15 @@ TEST_F( Db2LiveFixture, IngestCreateFailsIfTableExists )
 
     rc = AdbcStatementSetOption(
              &stmt,
+             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
+             "ARROW_ADBC",
+             &err.err );
+    ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+    rc = AdbcStatementSetOption(
+             &stmt,
              ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ARROW_ADBC.ADBC_INGEST_TMP",
+             "ADBC_INGEST_TMP",
              &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 

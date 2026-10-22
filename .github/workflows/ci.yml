@@ -124,4 +124,4 @@ jobs:
 
       - name: Run C++ Unit Tests (Offline)
         run: |
-          ctest --test-dir build -R "Db2TypeMappingTest.*|Db2DateUtilTest.*|Db2ConnectionStringTest.*|Db2IdentifierTest.*" --output-on-failure
+          ctest --test-dir build -R "^adbc-driver-db2-test$" --no-tests=error --output-on-failure

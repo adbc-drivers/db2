@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.0b1] - Unreleased
+
+### Changed
+- **Python package renamed** to avoid clashing with the existing `adbc-driver-db2` package on PyPI, which also installs the import name `adbc_driver_db2`:
+  - PyPI name: `adbc-driver-ibm-db2`
+  - Import name: `adbc_driver_ibm_db2`
+  - Install with `pip install --pre adbc-driver-ibm-db2` (beta pre-release).
+- The native library keeps its name (`libadbc_driver_db2`).
+- The Db2 client libraries (`clidriver`) are provided by the `ibm_db` dependency and are not bundled.
+
+### Fixed
+- Windows CI: static/shared library name collision, `/W4 /WX` warnings, and test linkage.
+- Array ingest: DATE32 and BINARY columns are now bound with the correct C/SQL types, and `SQL_ATTR_PARAMSET_SIZE` is reset after ingest.
+
+---
+
 ## [0.1.0] - 2026-10-11
 
 ### Added
@@ -32,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Encrypted Connections (SSL / TLS)**:
   - First-class SSL options via `adbc.db2.ssl.security`, `adbc.db2.ssl.server_certificate`, `adbc.db2.ssl.client_keystoredb`, and `adbc.db2.ssl.client_keystash`.
 - **Python Packaging & DBAPI 2.0**:
-  - `adbc_driver_db2` Python wrapper package and standalone binary wheel build support.
+  - `adbc_driver_db2` Python wrapper package (renamed `adbc_driver_ibm_db2` in 0.1.0b1) and standalone binary wheel build support.
 - **Testing & Benchmarks**:
   - 52/52 C++ unit tests in `adbc-driver-db2-test`.
   - Live ADBC compliance validation suite in `adbc-driver-db2-validation-test`.

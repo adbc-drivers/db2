@@ -152,7 +152,7 @@ def _driver_path() -> str:
     raise RuntimeError(
         "Cannot locate {}. Either set the ADBC_DB2_DRIVER environment "
         "variable to the full path of the shared library, or install the "
-        "adbc_driver_db2 package from a binary wheel that bundles it."
+        "adbc_driver_ibm_db2 package from a binary wheel that bundles it."
         .format(" or ".join(candidates))
     )
 
@@ -166,7 +166,7 @@ class DatabaseOptions:
 
     Example::
 
-        conn = adbc_driver_db2.connect(
+        conn = adbc_driver_ibm_db2.connect(
             uri,
             db_kwargs={
                 DatabaseOptions.SSL_SECURITY:    "SSL",
@@ -226,8 +226,8 @@ def connect(
     --------
     Plain TCP connection::
 
-        import adbc_driver_db2
-        conn = adbc_driver_db2.connect(
+        import adbc_driver_ibm_db2
+        conn = adbc_driver_ibm_db2.connect(
             "DATABASE=testdb;UID=db2user;PWD=secret;"
             "HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
         )
@@ -238,12 +238,12 @@ def connect(
 
     SSL connection::
 
-        conn = adbc_driver_db2.connect(
+        conn = adbc_driver_ibm_db2.connect(
             "DATABASE=testdb;UID=db2user;PWD=secret;"
             "HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP",
             db_kwargs={
-                adbc_driver_db2.DatabaseOptions.SSL_SECURITY:    "SSL",
-                adbc_driver_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
+                adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY:    "SSL",
+                adbc_driver_ibm_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
             }
         )
     """

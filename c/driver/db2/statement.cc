@@ -1201,7 +1201,7 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
         rc = SQLSetStmtAttr(
                  hstmt_,
                  SQL_ATTR_PARAMSET_SIZE,
-                 reinterpret_cast<SQLPOINTER>( nrows ),
+                 reinterpret_cast<SQLPOINTER>( static_cast<uintptr_t>( nrows ) ),
                  DB2ADBC_ATTR_LEN_IGNORED );
         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
         {
@@ -1229,6 +1229,20 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                                          : NANOARROW_TYPE_STRING;
             SQLUSMALLINT     param_num = static_cast<SQLUSMALLINT>( col + 1 );
             size_t           c_idx     = static_cast<size_t>( col );
+            ArrowSchemaView  col_view;
+            ArrowError       col_err;
+
+/*
+ *  DATE32 is physically stored as INT32, so storage_type alone would bind it
+ *  as an integer.  Use the logical type from the schema to select the DATE
+ *  bind path.
+ */
+
+            if( ArrowSchemaViewInit( &col_view, stream_schema.children[col], &col_err ) == NANOARROW_OK &&
+                col_view.type == NANOARROW_TYPE_DATE32 )
+            {
+                arr_type = NANOARROW_TYPE_DATE32;
+            }
 
             indicators[c_idx].resize( static_cast<size_t>( nrows ), 0 );
 
@@ -1606,7 +1620,68 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                     break;
                 }
 
-                default:  // STRING, BINARY, and others
+                case NANOARROW_TYPE_BINARY:
+                case NANOARROW_TYPE_LARGE_BINARY:
+                case NANOARROW_TYPE_FIXED_SIZE_BINARY:
+                case NANOARROW_TYPE_BINARY_VIEW:
+                {
+/*
+ *  Binary data must be bound as SQL_C_BINARY / SQL_VARBINARY.  ColumnSize is
+ *  the declared column width (DB2ADBC_INGEST_VARBINARY_SIZE), not the data
+ *  length; Db2 rejects a smaller value with SQLSTATE 07006.
+ */
+                    SQLULEN  max_len = 1;
+                    for( SQLULEN r = 0; r < nrows; r++ )
+                    {
+                        if( !ArrowArrayViewIsNull( child, static_cast<int64_t>( r ) ) )
+                        {
+                            ArrowBufferView  bv = ArrowArrayViewGetBytesUnsafe(
+                                child, static_cast<int64_t>( r ) );
+                            if( static_cast<SQLULEN>( bv.size_bytes ) > max_len )
+                            {
+                                max_len = static_cast<SQLULEN>( bv.size_bytes );
+                            }
+                        }
+                    }
+                    SQLULEN  stride = max_len;
+                    data_bufs[c_idx].resize( static_cast<size_t>( nrows * stride ), 0 );
+                    uint8_t*  buf = data_bufs[c_idx].data();
+                    for( SQLULEN r = 0; r < nrows; r++ )
+                    {
+                        if( ArrowArrayViewIsNull( child, static_cast<int64_t>( r ) ) )
+                        {
+                            indicators[c_idx][static_cast<size_t>( r )] = SQL_NULL_DATA;
+                        }
+                        else
+                        {
+                            ArrowBufferView  bv = ArrowArrayViewGetBytesUnsafe(
+                                child, static_cast<int64_t>( r ) );
+                            if( bv.size_bytes > 0 )
+                            {
+                                std::memcpy(
+                                    buf + r * stride,
+                                    bv.data.as_uint8,
+                                    static_cast<size_t>( bv.size_bytes ) );
+                            }
+                            indicators[c_idx][static_cast<size_t>( r )] =
+                                static_cast<SQLLEN>( bv.size_bytes );
+                        }
+                    }
+                    rc = SQLBindParameter(
+                             hstmt_,
+                             param_num,
+                             SQL_PARAM_INPUT,
+                             SQL_C_BINARY,
+                             SQL_VARBINARY,
+                             DB2ADBC_INGEST_VARBINARY_SIZE,
+                             DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
+                             buf,
+                             static_cast<SQLLEN>( stride ),
+                             indicators[c_idx].data() );
+                    break;
+                }
+
+                default:  // STRING and others
                 {
                     SQLULEN  max_len = 1;
                     for( SQLULEN r = 0; r < nrows; r++ )
@@ -1674,6 +1749,18 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
         }  // end for( col )
 
         rc = SQLExecute( hstmt_ );
+
+/*
+ *  Restore the default parameter-set size so a later row-at-a-time bind on
+ *  this statement handle does not read nrows parameter sets.
+ */
+
+        SQLSetStmtAttr(
+            hstmt_,
+            SQL_ATTR_PARAMSET_SIZE,
+            reinterpret_cast<SQLPOINTER>( static_cast<uintptr_t>( DB2ADBC_PARAMSET_SIZE_SINGLE ) ),
+            DB2ADBC_ATTR_LEN_IGNORED );
+
         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
         {
             ArrowArrayViewReset( &stream_view );
@@ -2069,7 +2156,7 @@ Status Db2Statement::BindOneRow(
                          SQL_PARAM_INPUT,
                          SQL_C_CHAR,
                          SQL_VARCHAR,
-                         bind_str_bufs_[idx].size(),
+                         static_cast<SQLULEN>( bind_str_bufs_[idx].size() ),
                          DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
                          const_cast<char*>( bind_str_bufs_[idx].data() ),
                          static_cast<SQLLEN>( bind_str_bufs_[idx].size() ),
@@ -2090,7 +2177,7 @@ Status Db2Statement::BindOneRow(
                          SQL_PARAM_INPUT,
                          SQL_C_CHAR,
                          SQL_VARCHAR,
-                         bind_str_bufs_[idx].size(),
+                         static_cast<SQLULEN>( bind_str_bufs_[idx].size() ),
                          DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
                          const_cast<char*>( bind_str_bufs_[idx].data() ),
                          static_cast<SQLLEN>( bind_str_bufs_[idx].size() ),
@@ -2110,7 +2197,7 @@ Status Db2Statement::BindOneRow(
                          SQL_PARAM_INPUT,
                          SQL_C_CHAR,
                          SQL_VARCHAR,
-                         bind_str_bufs_[idx].size(),
+                         static_cast<SQLULEN>( bind_str_bufs_[idx].size() ),
                          DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
                          const_cast<char*>( bind_str_bufs_[idx].data() ),
                          static_cast<SQLLEN>( bind_str_bufs_[idx].size() ),
@@ -2133,7 +2220,7 @@ Status Db2Statement::BindOneRow(
                          SQL_PARAM_INPUT,
                          SQL_C_CHAR,
                          SQL_VARCHAR,
-                         bind_str_bufs_[idx].size(),
+                         static_cast<SQLULEN>( bind_str_bufs_[idx].size() ),
                          DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
                          const_cast<char*>( bind_str_bufs_[idx].data() ),
                          static_cast<SQLLEN>( bind_str_bufs_[idx].size() ),

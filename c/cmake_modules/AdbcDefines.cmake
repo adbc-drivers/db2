@@ -73,10 +73,15 @@ if("${ADBC_BUILD_WARNING_LEVEL}" STREQUAL "")
 endif()
 
 if(MSVC)
+  # BuildUtils.cmake renames the static library to <name>_static under MSVC so
+  # it does not collide with the shared library's <name>.lib import library.
+  set(MSVC_TOOLCHAIN TRUE)
   set(ADBC_C_CXX_FLAGS_CHECKIN /W4 /WX)
   set(ADBC_C_CXX_FLAGS_PRODUCTION /W4)
   # Don't warn about strerror_s etc.
-  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+  add_compile_options(/wd4267)
+  add_compile_options(/wd4312)
   # Allow incomplete switch (since MSVC warns even if there's a default case)
   add_compile_options(/wd4061)
   add_compile_options(/wd4100)

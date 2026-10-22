@@ -207,8 +207,8 @@ endforeach()
 # ---------------------------------------------------------------------------
 if(ADBC_BUILD_SHARED)
   install(TARGETS adbc_driver_db2_shared
-          LIBRARY  DESTINATION adbc_driver_db2
-          RUNTIME  DESTINATION adbc_driver_db2
+          LIBRARY  DESTINATION adbc_driver_ibm_db2
+          RUNTIME  DESTINATION adbc_driver_ibm_db2
           OPTIONAL)
 endif()
 
@@ -216,10 +216,19 @@ endif()
 # Tests
 # ---------------------------------------------------------------------------
 if(ADBC_BUILD_TESTS)
-  if(ADBC_TEST_LINKAGE STREQUAL "shared")
+  # On Windows, adbc.h declares the Adbc* entry points as dllimport, so tests
+  # that call them must link the DLL's import library, not the static library.
+  # The unit test only uses internal helpers (not exported from the DLL), so
+  # it keeps linking the static library.
+  if(ADBC_TEST_LINKAGE STREQUAL "shared" OR WIN32)
     set(TEST_LINK_LIBS adbc_driver_db2_shared)
   else()
     set(TEST_LINK_LIBS adbc_driver_db2_static)
+  endif()
+  if(ADBC_TEST_LINKAGE STREQUAL "shared" AND NOT WIN32)
+    set(UNIT_TEST_LINK_LIBS adbc_driver_db2_shared)
+  else()
+    set(UNIT_TEST_LINK_LIBS adbc_driver_db2_static)
   endif()
 
   # Unit tests — no live Db2 required.
@@ -232,7 +241,7 @@ if(ADBC_BUILD_TESTS)
                 SOURCES
                 db2_unit_test.cc
                 EXTRA_LINK_LIBS
-                ${TEST_LINK_LIBS})
+                ${UNIT_TEST_LINK_LIBS})
   target_compile_features(adbc-driver-db2-test PRIVATE cxx_std_17)
   target_include_directories(adbc-driver-db2-test
                              SYSTEM PRIVATE
@@ -325,7 +334,7 @@ endif()
 # Benchmarks
 # ---------------------------------------------------------------------------
 if(ADBC_BUILD_BENCHMARKS)
-  if(ADBC_TEST_LINKAGE STREQUAL "shared")
+  if(ADBC_TEST_LINKAGE STREQUAL "shared" OR WIN32)
     set(BENCH_LINK_LIBS adbc_driver_db2_shared)
   else()
     set(BENCH_LINK_LIBS adbc_driver_db2_static)
