@@ -16,8 +16,7 @@ cmake_minimum_required(VERSION 3.18)
 project(ibm-db2-adbc LANGUAGES C CXX)
 
 # Option to enable debug logging (disabled by default for production)
-option(ADBC_DB2_ENABLE_DEBUG_LOGGING
-       "Enable detailed debug logging in DB2 driver" OFF)
+option(ADBC_DB2_ENABLE_DEBUG_LOGGING "Enable detailed debug logging in DB2 driver" OFF)
 
 if(ADBC_DB2_ENABLE_DEBUG_LOGGING)
   message(STATUS "ADBC DB2 Debug Logging: ENABLED")

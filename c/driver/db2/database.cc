@@ -39,37 +39,32 @@ namespace adbc::db2
  **************************************************************************/
 Status Db2Database::InitImpl()
 {
-    SQLRETURN  rc = SQL_SUCCESS;
+    SQLRETURN rc = SQL_SUCCESS;
 
     rc = SQLAllocHandle( SQL_HANDLE_ENV, SQL_NULL_HANDLE, &henv_ );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
         henv_ = SQL_NULL_HENV;
-        return( Db2MakeStatus(
-                    ADBC_STATUS_IO,
-                    SQL_HANDLE_ENV,
-                    SQL_NULL_HANDLE,
-                    DB2ADBC_MSG_ALLOC_ENV_FAILED ) );
+        return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                SQL_HANDLE_ENV,
+                                SQL_NULL_HANDLE,
+                                DB2ADBC_MSG_ALLOC_ENV_FAILED ) );
     }
 
-    rc = SQLSetEnvAttr(
-             henv_,
-             SQL_ATTR_ODBC_VERSION,
-             (SQLPOINTER) SQL_OV_ODBC3,
-             DB2ADBC_ATTR_LEN_IGNORED );
+    rc = SQLSetEnvAttr( henv_,
+                        SQL_ATTR_ODBC_VERSION,
+                        (SQLPOINTER)SQL_OV_ODBC3,
+                        DB2ADBC_ATTR_LEN_IGNORED );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        Status  err = Db2MakeStatus(
-                          ADBC_STATUS_IO,
-                          SQL_HANDLE_ENV,
-                          henv_,
-                          DB2ADBC_MSG_SET_ODBC_VER_FAILED );
+        Status err = Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_ENV, henv_, DB2ADBC_MSG_SET_ODBC_VER_FAILED );
         SQLFreeHandle( SQL_HANDLE_ENV, henv_ );
         henv_ = SQL_NULL_HENV;
-        return( err );
+        return ( err );
     }
 
-    return( Status::Ok() );
+    return ( Status::Ok() );
 }
 
 /**************************************************************************
@@ -84,22 +79,22 @@ Status Db2Database::ReleaseImpl()
 {
     if( henv_ == SQL_NULL_HENV )
     {
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
-/*
- *  Free the environment handle.  Ignore the return code: if a connection
- *  handle was still allocated against this ENV when the caller invoked
- *  AdbcDatabaseRelease (e.g. Python GC releases objects in non-deterministic
- *  order), Db2 CLI returns SQL_ERROR / HY010 but the ENV is reclaimed by
- *  the OS regardless.  Returning an error here crashes Python's conn.close()
- *  even though the database is effectively shut down.
- */
+    /*
+     *  Free the environment handle.  Ignore the return code: if a connection
+     *  handle was still allocated against this ENV when the caller invoked
+     *  AdbcDatabaseRelease (e.g. Python GC releases objects in non-deterministic
+     *  order), Db2 CLI returns SQL_ERROR / HY010 but the ENV is reclaimed by
+     *  the OS regardless.  Returning an error here crashes Python's conn.close()
+     *  even though the database is effectively shut down.
+     */
 
     SQLFreeHandle( SQL_HANDLE_ENV, henv_ );
     henv_ = SQL_NULL_HENV;
 
-    return( Status::Ok() );
+    return ( Status::Ok() );
 }
 
 /**************************************************************************
@@ -112,49 +107,47 @@ Status Db2Database::ReleaseImpl()
  *  Output = None
  *  Return Values = Status::Ok() on success, or framework error
  **************************************************************************/
-Status Db2Database::SetOptionImpl(
-    std::string_view key,
-    Option value )
+Status Db2Database::SetOptionImpl( std::string_view key, Option value )
 {
 
-    std::string_view  sv;
+    std::string_view sv;
 
     if( key == "uri" )
     {
         UNWRAP_RESULT( sv, value.AsString() );
         uri_ = std::string( sv );
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
     if( key == DB2ADBC_OPT_SSL_SECURITY )
     {
         UNWRAP_RESULT( sv, value.AsString() );
         ssl_security_ = std::string( sv );
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
     if( key == DB2ADBC_OPT_SSL_KEYSTOREDB )
     {
         UNWRAP_RESULT( sv, value.AsString() );
         ssl_keystoredb_ = std::string( sv );
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
     if( key == DB2ADBC_OPT_SSL_KEYSTASH )
     {
         UNWRAP_RESULT( sv, value.AsString() );
         ssl_keystash_ = std::string( sv );
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
     if( key == DB2ADBC_OPT_SSL_SERVER_CERT )
     {
         UNWRAP_RESULT( sv, value.AsString() );
         ssl_server_cert_ = std::string( sv );
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
 
-    return( Base::SetOptionImpl( key, std::move( value ) ) );
+    return ( Base::SetOptionImpl( key, std::move( value ) ) );
 }
 
 /**************************************************************************
@@ -167,7 +160,7 @@ Status Db2Database::SetOptionImpl(
  **************************************************************************/
 SQLHENV Db2Database::GetHenv() const
 {
-    return( henv_ );
+    return ( henv_ );
 }
 
 /**************************************************************************
@@ -182,33 +175,31 @@ SQLHENV Db2Database::GetHenv() const
 std::string Db2Database::BuildConnStr() const
 {
 
-    std::string  conn;
+    std::string conn;
     conn.reserve( DB2ADBC_SSL_CONN_STR_BUF_LEN );
     conn = uri_;
 
-/*
- *  Ensure the base URI ends with ';' so appended keywords are valid.
- */
+    /*
+     *  Ensure the base URI ends with ';' so appended keywords are valid.
+     */
 
     if( !conn.empty() && conn.back() != ';' )
     {
         conn += ';';
     }
 
-/*
- *  Helper lambda: append "KEYWORD=value;" only when KEYWORD= is absent.
- */
+    /*
+     *  Helper lambda: append "KEYWORD=value;" only when KEYWORD= is absent.
+     */
 
-    auto append_if_absent = [&conn](
-        const char*        keyword,
-        const std::string& val )
+    auto append_if_absent = [&conn]( const char* keyword, const std::string& val )
     {
         if( val.empty() )
         {
             return;
         }
 
-        std::string  token( keyword );
+        std::string token( keyword );
         token += '=';
 
         if( conn.find( token ) == std::string::npos )
@@ -219,12 +210,12 @@ std::string Db2Database::BuildConnStr() const
         }
     };
 
-    append_if_absent( DB2ADBC_DSN_KW_SECURITY,    ssl_security_    );
-    append_if_absent( DB2ADBC_DSN_KW_KEYSTOREDB,  ssl_keystoredb_  );
-    append_if_absent( DB2ADBC_DSN_KW_KEYSTASH,    ssl_keystash_    );
+    append_if_absent( DB2ADBC_DSN_KW_SECURITY, ssl_security_ );
+    append_if_absent( DB2ADBC_DSN_KW_KEYSTOREDB, ssl_keystoredb_ );
+    append_if_absent( DB2ADBC_DSN_KW_KEYSTASH, ssl_keystash_ );
     append_if_absent( DB2ADBC_DSN_KW_SERVER_CERT, ssl_server_cert_ );
 
-    return( conn );
+    return ( conn );
 }
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2

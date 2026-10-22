@@ -25,39 +25,46 @@
 
 #include "adbc_validation_util.h"
 
-namespace adbc_validation {
-  void DatabaseTest::SetUpTest() {
-    std::memset(&error, 0, sizeof(error));
-    std::memset(&database, 0, sizeof(database));
-  }
+namespace adbc_validation
+{
+void DatabaseTest::SetUpTest()
+{
+    std::memset( &error, 0, sizeof( error ) );
+    std::memset( &database, 0, sizeof( database ) );
+}
 
-  void DatabaseTest::TearDownTest() {
-    if (database.private_data) {
-      ASSERT_THAT(AdbcDatabaseRelease(&database, &error), IsOkStatus(&error));
+void DatabaseTest::TearDownTest()
+{
+    if( database.private_data )
+    {
+        ASSERT_THAT( AdbcDatabaseRelease( &database, &error ), IsOkStatus( &error ) );
     }
-    if (error.release) {
-      error.release(&error);
+    if( error.release )
+    {
+        error.release( &error );
     }
-  }
+}
 
-  void DatabaseTest::TestNewInit() {
-    ASSERT_THAT(AdbcDatabaseNew(&database, &error), IsOkStatus(&error));
-    ASSERT_THAT(quirks()->SetupDatabase(&database, &error), IsOkStatus(&error));
-    ASSERT_THAT(AdbcDatabaseInit(&database, &error), IsOkStatus(&error));
-    ASSERT_NE(nullptr, database.private_data);
-    ASSERT_THAT(AdbcDatabaseRelease(&database, &error), IsOkStatus(&error));
-    ASSERT_EQ(nullptr, database.private_data);
+void DatabaseTest::TestNewInit()
+{
+    ASSERT_THAT( AdbcDatabaseNew( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_THAT( quirks()->SetupDatabase( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_THAT( AdbcDatabaseInit( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_NE( nullptr, database.private_data );
+    ASSERT_THAT( AdbcDatabaseRelease( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_EQ( nullptr, database.private_data );
 
-    ASSERT_THAT(AdbcDatabaseRelease(&database, &error),
-                IsStatus(ADBC_STATUS_INVALID_STATE, &error));
-  }
+    ASSERT_THAT( AdbcDatabaseRelease( &database, &error ),
+                 IsStatus( ADBC_STATUS_INVALID_STATE, &error ) );
+}
 
-  void DatabaseTest::TestRelease() {
-    ASSERT_THAT(AdbcDatabaseRelease(&database, &error),
-                IsStatus(ADBC_STATUS_INVALID_STATE, &error));
+void DatabaseTest::TestRelease()
+{
+    ASSERT_THAT( AdbcDatabaseRelease( &database, &error ),
+                 IsStatus( ADBC_STATUS_INVALID_STATE, &error ) );
 
-    ASSERT_THAT(AdbcDatabaseNew(&database, &error), IsOkStatus(&error));
-    ASSERT_THAT(AdbcDatabaseRelease(&database, &error), IsOkStatus(&error));
-    ASSERT_EQ(nullptr, database.private_data);
-  }
-}  // namespace adbc_validation
+    ASSERT_THAT( AdbcDatabaseNew( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_THAT( AdbcDatabaseRelease( &database, &error ), IsOkStatus( &error ) );
+    ASSERT_EQ( nullptr, database.private_data );
+}
+} // namespace adbc_validation

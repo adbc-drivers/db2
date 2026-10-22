@@ -32,8 +32,7 @@ import adbc_driver_ibm_db2
 
 # Plain TCP connection
 conn = adbc_driver_ibm_db2.connect(
-    "DATABASE=testdb;UID=db2user;PWD=secret;"
-    "HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
+    "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
 )
 with conn.cursor() as cur:
     cur.execute("SELECT 1 FROM SYSIBM.SYSDUMMY1")
@@ -42,12 +41,11 @@ conn.close()
 
 # SSL connection
 conn = adbc_driver_ibm_db2.connect(
-    "DATABASE=testdb;UID=db2user;PWD=secret;"
-    "HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP",
+    "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP",
     db_kwargs={
-        adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY:    "SSL",
+        adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY: "SSL",
         adbc_driver_ibm_db2.DatabaseOptions.SSL_SERVER_CERT: "/path/to/server.arm",
-    }
+    },
 )
 ```
 

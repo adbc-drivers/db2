@@ -24,27 +24,30 @@
 
 #include <arrow-adbc/adbc.h>
 
-#include "driver/framework/base_driver.h"       // BaseConnection<T> CRTP base class
+#include "driver/framework/base_driver.h" // BaseConnection<T> CRTP base class
 #include "driver/framework/status.h"
-#include "driver/framework/utility.h"           // InfoValue, Result
+#include "driver/framework/utility.h" // InfoValue, Result
 
-#include "db2_conn_control.h"                   // Db2ConnControl shared lifetime token
-#include "get_objects.h"                        // Db2GetObjectsHelper, GetObjectsHelper
+#include "db2_conn_control.h" // Db2ConnControl shared lifetime token
+#include "get_objects.h"      // Db2GetObjectsHelper, GetObjectsHelper
 
-#include "database.h"           // needs Db2Database* — connection holds a pointer to it
-#include "db2_odbc.h"           // SQLHDBC, SQLHENV — Db2 CLI handle types
+#include "database.h" // needs Db2Database* — connection holds a pointer to it
+#include "db2_odbc.h" // SQLHDBC, SQLHENV — Db2 CLI handle types
 
 namespace adbc::db2
 {
 
 using adbc::driver::Option;
-using adbc::driver::Status;             // return type for all our Impl methods,Status is a class — it holds an error code + message. You create instances of it:
-namespace status = adbc::driver::status;        //adbc::driver::status (lowercase) is a namespace that contains a collection of free functions — helper functions for creating Status objects of different error types:
+using adbc::driver::Status; // return type for all our Impl methods,Status is a class — it
+                            // holds an error code + message. You create instances of it:
+namespace status =
+    adbc::driver::status; // adbc::driver::status (lowercase) is a namespace that contains
+                          // a collection of free functions — helper functions for
+                          // creating Status objects of different error types:
 
 class Db2Connection : public adbc::driver::BaseConnection<Db2Connection>
 {
-public:
-
+  public:
     [[maybe_unused]] constexpr static std::string_view kErrorPrefix = "[Db2]";
 
     Db2Connection();
@@ -67,9 +70,7 @@ public:
     Status RollbackImpl();
 
     /// Handles ADBC_CONNECTION_OPTION_AUTOCOMMIT; delegates others to base.
-    Status SetOptionImpl(
-        std::string_view key,
-        Option value );
+    Status SetOptionImpl( std::string_view key, Option value );
 
     /// Returns the hardcoded list of Db2 table types.
     Status GetTableTypesImpl( struct ArrowArrayStream* out );
@@ -77,28 +78,24 @@ public:
     /// Returns driver and vendor metadata for AdbcConnectionGetInfo.
     /// Builds an ArrowArrayStream directly via MakeGetInfoStream.
     /// If codes is empty, all known info values are returned.
-    Status GetInfoImpl(
-        const std::vector<uint32_t> codes,
-        struct ArrowArrayStream* out );
+    Status GetInfoImpl( const std::vector<uint32_t> codes, struct ArrowArrayStream* out );
 
     /// Returns an ArrowSchema describing the columns of the named table.
     /// Uses SQLColumns to fetch metadata without executing a query.
-    Status GetTableSchemaImpl(
-        std::optional<std::string_view> catalog,
-        std::optional<std::string_view> db_schema,
-        std::string_view table_name,
-        struct ArrowSchema* out );
+    Status GetTableSchemaImpl( std::optional<std::string_view> catalog,
+                               std::optional<std::string_view> db_schema,
+                               std::string_view table_name,
+                               struct ArrowSchema* out );
 
     /// Implements AdbcConnectionGetObjects — populates out with catalog/
     /// schema/table/column metadata via SQLTables and SQLColumns.
-    Status GetObjectsImpl(
-        int c_depth,
-        std::optional<std::string_view> catalog_filter,
-        std::optional<std::string_view> schema_filter,
-        std::optional<std::string_view> table_filter,
-        std::optional<std::string_view> column_filter,
-        const std::vector<std::string_view>& table_types,
-        struct ArrowArrayStream* out );
+    Status GetObjectsImpl( int c_depth,
+                           std::optional<std::string_view> catalog_filter,
+                           std::optional<std::string_view> schema_filter,
+                           std::optional<std::string_view> table_filter,
+                           std::optional<std::string_view> column_filter,
+                           const std::vector<std::string_view>& table_types,
+                           struct ArrowArrayStream* out );
 
     /// Returns the SQLHDBC for use by Db2Statement.
     SQLHDBC GetHdbc() const;
@@ -106,15 +103,15 @@ public:
     /// Returns the shared connection lifetime token for result readers.
     std::shared_ptr<Db2ConnControl> GetControl() const;
 
-private:
+  private:
+    Db2Database* database_; ///< non-owning; lifetime managed by AdbcDatabase
+    SQLHDBC hdbc_;
+    std::shared_ptr<Db2ConnControl>
+        control_;     ///< shared with result readers for safe teardown
+    bool autocommit_; ///< mirrors SQL_ATTR_AUTOCOMMIT; default true
 
-    Db2Database*                     database_;   ///< non-owning; lifetime managed by AdbcDatabase
-    SQLHDBC                          hdbc_;
-    std::shared_ptr<Db2ConnControl>  control_;    ///< shared with result readers for safe teardown
-    bool                             autocommit_; ///< mirrors SQL_ATTR_AUTOCOMMIT; default true
+}; // end class Db2Connection
 
-};  // end class Db2Connection
+} // end namespace adbc::db2
 
-}  // end namespace adbc::db2
-
-#endif  // ADBC_DRIVER_DB2_CONNECTION_H
+#endif // ADBC_DRIVER_DB2_CONNECTION_H

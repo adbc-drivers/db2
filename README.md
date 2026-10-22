@@ -70,7 +70,7 @@ cur.execute("SELECT * FROM CUSTOMER_DATA")
 
 # Read entire result set into PyArrow Table or Pandas DataFrame
 table = cur.fetch_arrow_table()  # pyarrow.Table
-df = cur.fetch_df()              # pandas.DataFrame
+df = cur.fetch_df()  # pandas.DataFrame
 
 # Large query result? Stream it batch-by-batch without loading all into memory:
 cur.execute("SELECT * FROM LARGE_FACT_TABLE")
@@ -85,11 +85,13 @@ for batch in cur.fetch_record_batch():
 ```python
 import pyarrow as pa
 
-table = pa.table({
-    "ID": pa.array([1, 2, 3], pa.int32()),
-    "NAME": pa.array(["Alice", "Bob", "Charlie"], pa.string()),
-    "BALANCE": pa.array(["1000.50", "2500.00", "750.25"], pa.string()),
-})
+table = pa.table(
+    {
+        "ID": pa.array([1, 2, 3], pa.int32()),
+        "NAME": pa.array(["Alice", "Bob", "Charlie"], pa.string()),
+        "BALANCE": pa.array(["1000.50", "2500.00", "750.25"], pa.string()),
+    }
+)
 
 with adbc_driver_ibm_db2.connect(uri) as conn:
     with conn.cursor() as cur:
@@ -119,7 +121,9 @@ conn.commit()  # or conn.rollback()
 To run statements in autocommit mode, pass `autocommit=True` or configure the connection options:
 
 ```python
-with adbc_driver_ibm_db2.connect(uri, conn_kwargs={"adbc.connection.autocommit": "true"}) as conn:
+with adbc_driver_ibm_db2.connect(
+    uri, conn_kwargs={"adbc.connection.autocommit": "true"}
+) as conn:
     ...
 ```
 
@@ -130,24 +134,26 @@ Connect securely to SSL-enabled Db2 instances using server certificates (`.arm`)
 ```python
 import adbc_driver_ibm_db2
 
-ssl_uri = "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
+ssl_uri = (
+    "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
+)
 
 conn = adbc_driver_ibm_db2.connect(
     ssl_uri,
     db_kwargs={
         adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY: "SSL",
         adbc_driver_ibm_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",
-    }
+    },
 )
 ```
 
 ### Explore metadata
 
 ```python
-conn.adbc_get_table_schema("CUSTOMERS")          # pyarrow.Schema
-conn.adbc_get_objects(depth="columns")           # catalogs -> schemas -> tables -> columns
-conn.adbc_get_table_types()                      # TABLE, VIEW, MATERIALIZED QUERY TABLE, ...
-conn.adbc_get_info()                             # Driver and Db2 server properties
+conn.adbc_get_table_schema("CUSTOMERS")  # pyarrow.Schema
+conn.adbc_get_objects(depth="columns")  # catalogs -> schemas -> tables -> columns
+conn.adbc_get_table_types()  # TABLE, VIEW, MATERIALIZED QUERY TABLE, ...
+conn.adbc_get_info()  # Driver and Db2 server properties
 ```
 
 ---

@@ -25,34 +25,47 @@
 #include "driver/framework/base_driver.h"
 #include "driver/framework/status.h"
 
-namespace adbc::driver {
-  /// \brief The CRTP base implementation of an AdbcDatabase.
-  ///
-  /// Derived should override and implement the Impl methods, but not others.
-  /// Overridden methods should defer to the superclass version at the end.
-  /// (The Base typedef is provided to make this easier.)  Derived should also
-  /// define a constexpr static symbol called kErrorPrefix that is used to
-  /// construct error messages.
-  template <typename Derived>
-  class Database : public BaseDatabase<Derived> {
-   public:
+namespace adbc::driver
+{
+/// \brief The CRTP base implementation of an AdbcDatabase.
+///
+/// Derived should override and implement the Impl methods, but not others.
+/// Overridden methods should defer to the superclass version at the end.
+/// (The Base typedef is provided to make this easier.)  Derived should also
+/// define a constexpr static symbol called kErrorPrefix that is used to
+/// construct error messages.
+template <typename Derived> class Database : public BaseDatabase<Derived>
+{
+  public:
     using Base = Database<Derived>;
 
-    Database() : BaseDatabase<Derived>() {}
+    Database() : BaseDatabase<Derived>()
+    {
+    }
     ~Database() = default;
 
     /// \brief Initialize the database.
-    virtual Status InitImpl() { return BaseDatabase<Derived>::InitImpl(); }
-
-    /// \brief Release the database.
-    virtual Status ReleaseImpl() { return BaseDatabase<Derived>::ReleaseImpl(); }
-
-    /// \brief Set an option.  May be called prior to InitImpl.
-    virtual Status SetOptionImpl(std::string_view key, Option value) {
-      return BaseDatabase<Derived>::SetOptionImpl(key, value);
+    virtual Status InitImpl()
+    {
+        return BaseDatabase<Derived>::InitImpl();
     }
 
-   private:
-    Derived& impl() { return static_cast<Derived&>(*this); }
-  };
-}  // namespace adbc::driver
+    /// \brief Release the database.
+    virtual Status ReleaseImpl()
+    {
+        return BaseDatabase<Derived>::ReleaseImpl();
+    }
+
+    /// \brief Set an option.  May be called prior to InitImpl.
+    virtual Status SetOptionImpl( std::string_view key, Option value )
+    {
+        return BaseDatabase<Derived>::SetOptionImpl( key, value );
+    }
+
+  private:
+    Derived& impl()
+    {
+        return static_cast<Derived&>( *this );
+    }
+};
+} // namespace adbc::driver

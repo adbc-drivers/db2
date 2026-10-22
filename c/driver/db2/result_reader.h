@@ -37,16 +37,16 @@ namespace status = adbc::driver::status;
 /// Per-column metadata and pre-bound row-set memory buffer.
 struct Db2ResultColBuffer
 {
-    SQLSMALLINT            sql_type;
-    SQLULEN                col_size;
-    SQLSMALLINT            decimal_digits;
-    SQLSMALLINT            nullable;
-    ArrowType              arrow_type;
-    SQLSMALLINT            c_type;
-    SQLULEN                element_size;
-    bool                   is_lob;
-    std::vector<uint8_t>   data;
-    std::vector<SQLLEN>    indicator;
+    SQLSMALLINT sql_type;
+    SQLULEN col_size;
+    SQLSMALLINT decimal_digits;
+    SQLSMALLINT nullable;
+    ArrowType arrow_type;
+    SQLSMALLINT c_type;
+    SQLULEN element_size;
+    bool is_lob;
+    std::vector<uint8_t> data;
+    std::vector<SQLLEN> indicator;
 };
 
 /// Streams rows from a live Db2 CLI result set as Arrow record batches.
@@ -62,12 +62,10 @@ struct Db2ResultColBuffer
 /// The SQLHSTMT is non-owning — the caller (Db2Statement) frees it.
 class Db2ResultReader
 {
-public:
-
-    explicit Db2ResultReader(
-        SQLHSTMT hstmt,
-        std::shared_ptr<Db2ConnControl> control,
-        int64_t batch_size = DB2ADBC_RESULT_BATCH_SIZE );
+  public:
+    explicit Db2ResultReader( SQLHSTMT hstmt,
+                              std::shared_ptr<Db2ConnControl> control,
+                              int64_t batch_size = DB2ADBC_RESULT_BATCH_SIZE );
     ~Db2ResultReader();
 
     /// Reads column count and names via SQLNumResultCols + SQLDescribeCol,
@@ -80,49 +78,42 @@ public:
     /// Do NOT use this object after calling ExportStream.
     void ExportStream( struct ArrowArrayStream* out );
 
-private:
-
+  private:
     /// ArrowArrayStream callback — copies schema_ into out.
-    static int GetSchema(
-        struct ArrowArrayStream* stream,
-        struct ArrowSchema* out );
+    static int GetSchema( struct ArrowArrayStream* stream, struct ArrowSchema* out );
 
     /// ArrowArrayStream callback — fetches one batch of rows into out.
-    static int GetNext(
-        struct ArrowArrayStream* stream,
-        struct ArrowArray* out );
+    static int GetNext( struct ArrowArrayStream* stream, struct ArrowArray* out );
 
     /// ArrowArrayStream callback — returns last error string.
-    static const char* GetLastError(
-        struct ArrowArrayStream* stream );
+    static const char* GetLastError( struct ArrowArrayStream* stream );
 
     /// ArrowArrayStream callback — frees the reader.
-    static void Release(
-        struct ArrowArrayStream* stream );
+    static void Release( struct ArrowArrayStream* stream );
 
     /// Fetches up to batch_size_ rows into array.
     Status FetchBatch( struct ArrowArray* array );
 
-    SQLHSTMT                          hstmt_;
-    std::shared_ptr<Db2ConnControl>   control_;
-    SQLSMALLINT                       col_count_;
-    bool                              done_;
-    ArrowSchema                       schema_;
-    std::string                       last_error_;
-    std::vector<SQLSMALLINT>          c_types_;
-    std::vector<Db2ResultColBuffer>   cols_;
-    SQLULEN                           batch_size_;
-    SQLULEN                           rows_fetched_;
+    SQLHSTMT hstmt_;
+    std::shared_ptr<Db2ConnControl> control_;
+    SQLSMALLINT col_count_;
+    bool done_;
+    ArrowSchema schema_;
+    std::string last_error_;
+    std::vector<SQLSMALLINT> c_types_;
+    std::vector<Db2ResultColBuffer> cols_;
+    SQLULEN batch_size_;
+    SQLULEN rows_fetched_;
 
     /// Scratch buffer for SQL_C_WCHAR fetches (UCS-2 LE, 2 bytes per char).
     /// Sized DB2ADBC_WCHAR_FETCH_BUF_LEN bytes; filled by FetchBatch.
-    std::vector<SQLWCHAR>             wchar_buf_;
+    std::vector<SQLWCHAR> wchar_buf_;
 
     /// Scratch buffer for transcoded UTF-8 output (DB2ADBC_UTF8_BUF_LEN bytes).
-    std::vector<char>                 utf8_buf_;
+    std::vector<char> utf8_buf_;
 
-};  // end class Db2ResultReader
+}; // end class Db2ResultReader
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_RESULT_READER_H
+#endif // ADBC_DRIVER_DB2_RESULT_READER_H

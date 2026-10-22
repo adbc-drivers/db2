@@ -19,10 +19,11 @@ from __future__ import annotations
 import ctypes
 import importlib
 import importlib.resources
+import logging
 import os
 import pathlib
+import site
 import sys
-from typing import Optional
 
 import adbc_driver_manager
 import adbc_driver_manager.dbapi
@@ -30,10 +31,12 @@ import adbc_driver_manager.dbapi
 from ._version import __version__
 
 __all__ = [
+    "DatabaseOptions",
     "__version__",
     "connect",
-    "DatabaseOptions",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 def _preload_clidriver() -> None:
@@ -44,6 +47,11 @@ def _preload_clidriver() -> None:
     """
     try:
         ibm_db_mod = importlib.import_module("ibm_db")
+    except ImportError:
+        _logger.debug("Could not import ibm_db for library preloading", exc_info=True)
+        return
+
+    try:
         if getattr(ibm_db_mod, "__file__", None) is None:
             return
         ibm_path = pathlib.Path(str(ibm_db_mod.__file__)).resolve().parent
@@ -51,12 +59,8 @@ def _preload_clidriver() -> None:
             ibm_path / "clidriver",
             ibm_path.parent / "clidriver",
         ]
-        try:
-            import site
-            for sp in site.getsitepackages():
-                candidates.append(pathlib.Path(sp) / "clidriver")
-        except Exception:
-            pass
+        for sp in site.getsitepackages():
+            candidates.append(pathlib.Path(sp) / "clidriver")
 
         lib_dir = None
         for c in candidates:
@@ -74,9 +78,15 @@ def _preload_clidriver() -> None:
                             os.add_dll_directory(str(lib_dir.parent / "bin"))
                         if (lib_dir.parent / "lib").is_dir():
                             os.add_dll_directory(str(lib_dir.parent / "lib"))
-                    except Exception:
-                        pass
-                os.environ["PATH"] = str(lib_dir) + os.pathsep + os.environ.get("PATH", "")
+                    except OSError:
+                        _logger.debug(
+                            "Could not register DLL search directories for %s",
+                            lib_dir,
+                            exc_info=True,
+                        )
+                os.environ["PATH"] = (
+                    str(lib_dir) + os.pathsep + os.environ.get("PATH", "")
+                )
 
                 for dll_name in ["db2cli64.dll", "db2app64.dll", "db2cli.dll"]:
                     dll_path = lib_dir / dll_name
@@ -85,8 +95,10 @@ def _preload_clidriver() -> None:
                     if dll_path.is_file():
                         try:
                             ctypes.CDLL(str(dll_path), mode=ctypes.RTLD_GLOBAL)
-                        except Exception:
-                            pass
+                        except OSError:
+                            _logger.debug(
+                                "Could not preload DLL %s", dll_path, exc_info=True
+                            )
             elif sys.platform == "darwin":
                 libdb2 = lib_dir / "libdb2.dylib"
                 if libdb2.is_file():
@@ -94,16 +106,23 @@ def _preload_clidriver() -> None:
             else:
                 libdb2 = lib_dir / "libdb2.so"
                 if libdb2.is_file():
-                    for p in [lib_dir.parent.parent / "ibm_db.libs", lib_dir.parent / "ibm_db.libs"]:
+                    for p in [
+                        lib_dir.parent.parent / "ibm_db.libs",
+                        lib_dir.parent / "ibm_db.libs",
+                    ]:
                         if p.is_dir():
                             for extra in p.glob("*.so*"):
                                 try:
                                     ctypes.CDLL(str(extra), mode=ctypes.RTLD_GLOBAL)
-                                except Exception:
-                                    pass
+                                except OSError:
+                                    _logger.debug(
+                                        "Could not preload dependency %s",
+                                        extra,
+                                        exc_info=True,
+                                    )
                     ctypes.CDLL(str(libdb2), mode=ctypes.RTLD_GLOBAL)
-    except Exception:
-        pass
+    except OSError:
+        _logger.debug("Could not locate or preload the Db2 library", exc_info=True)
 
 
 _preload_clidriver()
@@ -126,8 +145,7 @@ def _driver_path() -> str:
     if env_path:
         if not os.path.isfile(env_path):
             raise RuntimeError(
-                "ADBC_DB2_DRIVER is set to '{}' but that file does not exist."
-                .format(env_path)
+                f"ADBC_DB2_DRIVER is set to '{env_path}' but that file does not exist."
             )
         return env_path
 
@@ -152,8 +170,9 @@ def _driver_path() -> str:
     raise RuntimeError(
         "Cannot locate {}. Either set the ADBC_DB2_DRIVER environment "
         "variable to the full path of the shared library, or install the "
-        "adbc_driver_ibm_db2 package from a binary wheel that bundles it."
-        .format(" or ".join(candidates))
+        "adbc_driver_ibm_db2 package from a binary wheel that bundles it.".format(
+            " or ".join(candidates)
+        )
     )
 
 
@@ -195,9 +214,9 @@ class DatabaseOptions:
 def connect(
     uri: str,
     *,
-    driver: Optional[str] = None,
-    db_kwargs: Optional[dict] = None,
-    conn_kwargs: Optional[dict] = None,
+    driver: str | None = None,
+    db_kwargs: dict | None = None,
+    conn_kwargs: dict | None = None,
 ) -> adbc_driver_manager.dbapi.Connection:
     """
     Open a PEP 249-compatible connection to an IBM Db2 database.

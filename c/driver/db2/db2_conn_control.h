@@ -40,17 +40,15 @@ namespace adbc::db2
 
 struct Db2ConnControl
 {
-    std::mutex  mu;
-    SQLHDBC     hdbc;
-    bool        alive;
+    std::mutex mu;
+    SQLHDBC hdbc;
+    bool alive;
 
-    Db2ConnControl() :
-        hdbc( SQL_NULL_HDBC ),
-        alive( false )
+    Db2ConnControl() : hdbc( SQL_NULL_HDBC ), alive( false )
     {
     }
 };
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_DB2_CONN_CONTROL_H
+#endif // ADBC_DRIVER_DB2_DB2_CONN_CONTROL_H

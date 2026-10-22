@@ -34,14 +34,16 @@ namespace status = adbc::driver::status;
 
 class Db2Database : public adbc::driver::Database<Db2Database>
 {
-public:
+  public:
+    [[maybe_unused]] constexpr static std::string_view kErrorPrefix =
+        "[Db2]"; // A compile-time string constant. The framework uses it to prefix error
+                 // messages automatically — so every error from this class will read
+                 // "[Db2] ...". Same in all three classes.
 
-    [[maybe_unused]] constexpr static std::string_view kErrorPrefix = "[Db2]";     // A compile-time string constant. The framework uses it to prefix error messages automatically — so every error from this class will read "[Db2] ...". Same in all three classes.
-
-    Db2Database()  = default;
+    Db2Database() = default;
     ~Db2Database() = default;
 
-    Status InitImpl()    override;
+    Status InitImpl() override;
     Status ReleaseImpl() override;
 
     /*
@@ -56,9 +58,7 @@ public:
      *    DB2ADBC_OPT_SSL_KEYSTASH           — path to keystore .sth stash file
      *    DB2ADBC_OPT_SSL_SERVER_CERT        — path to server .arm certificate
      */
-    Status SetOptionImpl(
-        std::string_view key,
-        Option value ) override;
+    Status SetOptionImpl( std::string_view key, Option value ) override;
 
     SQLHENV GetHenv() const;
 
@@ -70,17 +70,16 @@ public:
      */
     std::string BuildConnStr() const;
 
-private:
+  private:
+    SQLHENV henv_ = SQL_NULL_HENV;
+    std::string uri_;
+    std::string ssl_security_;    ///< SECURITY keyword value (e.g. "SSL")
+    std::string ssl_keystoredb_;  ///< SSLClientKeystoredb path
+    std::string ssl_keystash_;    ///< SSLClientKeystash path
+    std::string ssl_server_cert_; ///< SSLServerCertificate path
 
-    SQLHENV      henv_            = SQL_NULL_HENV;
-    std::string  uri_;
-    std::string  ssl_security_;       ///< SECURITY keyword value (e.g. "SSL")
-    std::string  ssl_keystoredb_;     ///< SSLClientKeystoredb path
-    std::string  ssl_keystash_;       ///< SSLClientKeystash path
-    std::string  ssl_server_cert_;    ///< SSLServerCertificate path
+}; // end class Db2Database
 
-};  // end class Db2Database
+} // end namespace adbc::db2
 
-}  // end namespace adbc::db2
-
-#endif  // ADBC_DRIVER_DB2_DATABASE_H
+#endif // ADBC_DRIVER_DB2_DATABASE_H

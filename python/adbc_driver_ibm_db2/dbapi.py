@@ -14,11 +14,12 @@
 
 """DB-API 2.0-compatible wrapper for the ADBC Db2 driver."""
 
+import adbc_driver_manager.dbapi
+
 from adbc_driver_ibm_db2 import (
     DatabaseOptions,
     connect,
 )
-import adbc_driver_manager.dbapi
 
 apilevel = adbc_driver_manager.dbapi.apilevel
 threadsafety = adbc_driver_manager.dbapi.threadsafety
@@ -36,19 +37,19 @@ ProgrammingError = adbc_driver_manager.dbapi.ProgrammingError
 NotSupportedError = adbc_driver_manager.dbapi.NotSupportedError
 
 __all__ = [
-    "DatabaseOptions",
-    "connect",
-    "apilevel",
-    "threadsafety",
-    "paramstyle",
-    "Warning",
-    "Error",
-    "InterfaceError",
-    "DatabaseError",
     "DataError",
-    "OperationalError",
+    "DatabaseError",
+    "DatabaseOptions",
+    "Error",
     "IntegrityError",
+    "InterfaceError",
     "InternalError",
-    "ProgrammingError",
     "NotSupportedError",
+    "OperationalError",
+    "ProgrammingError",
+    "Warning",
+    "apilevel",
+    "connect",
+    "paramstyle",
+    "threadsafety",
 ]

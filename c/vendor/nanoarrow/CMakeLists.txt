@@ -15,14 +15,8 @@
 # specific language governing permissions and limitations
 # under the License.
 
-add_library(
-  nanoarrow
-  STATIC
-  nanoarrow.c
-)
+add_library(nanoarrow STATIC nanoarrow.c)
 
 target_include_directories(nanoarrow PUBLIC "${CMAKE_CURRENT_LIST_DIR}/..")
-set_target_properties(
-  nanoarrow PROPERTIES POSITION_INDEPENDENT_CODE ON
-)
+set_target_properties(nanoarrow PROPERTIES POSITION_INDEPENDENT_CODE ON)
 add_library(nanoarrow::nanoarrow ALIAS nanoarrow)

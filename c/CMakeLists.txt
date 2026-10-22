@@ -42,15 +42,23 @@ endif()
 # ---------------------------------------------------------------------------
 # Always use vendored dependencies — no system fmt or nanoarrow required.
 # ---------------------------------------------------------------------------
-set(ADBC_WITH_VENDORED_FMT ON CACHE BOOL "" FORCE)
-set(ADBC_WITH_VENDORED_NANOARROW ON CACHE BOOL "" FORCE)
+set(ADBC_WITH_VENDORED_FMT
+    ON
+    CACHE BOOL "" FORCE)
+set(ADBC_WITH_VENDORED_NANOARROW
+    ON
+    CACHE BOOL "" FORCE)
 # Default both ON, but allow callers (e.g. the Python wheel build) to
 # override via -DADBC_BUILD_SHARED=OFF or -DADBC_BUILD_STATIC=OFF.
 if(NOT DEFINED ADBC_BUILD_SHARED)
-  set(ADBC_BUILD_SHARED ON CACHE BOOL "" FORCE)
+  set(ADBC_BUILD_SHARED
+      ON
+      CACHE BOOL "" FORCE)
 endif()
 if(NOT DEFINED ADBC_BUILD_STATIC)
-  set(ADBC_BUILD_STATIC ON CACHE BOOL "" FORCE)
+  set(ADBC_BUILD_STATIC
+      ON
+      CACHE BOOL "" FORCE)
 endif()
 
 include(CTest)
@@ -106,14 +114,18 @@ if(ADBC_BUILD_BENCHMARKS)
   find_package(benchmark)
   if(NOT benchmark_FOUND)
     message(STATUS "Building google benchmark from source")
-    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
-    set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_TESTING
+        OFF
+        CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_GTEST_TESTS
+        OFF
+        CACHE BOOL "" FORCE)
     include(FetchContent)
-    FetchContent_Declare(
-      googlebenchmark
-      URL https://github.com/google/benchmark/archive/refs/tags/v1.8.3.zip
-      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-    FetchContent_MakeAvailable(googlebenchmark)
+    fetchcontent_declare(googlebenchmark
+                         URL https://github.com/google/benchmark/archive/refs/tags/v1.8.3.zip
+                             DOWNLOAD_EXTRACT_TIMESTAMP
+                             TRUE)
+    fetchcontent_makeavailable(googlebenchmark)
   endif()
   set(ADBC_BENCHMARK_LINK_LIBS benchmark::benchmark)
 endif()

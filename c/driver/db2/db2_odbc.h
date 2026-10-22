@@ -37,7 +37,7 @@
 
 #include "db2_constants.h"
 
-#if defined(_WIN32)
+#if defined( _WIN32 )
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -48,7 +48,7 @@
 #endif
 
 // Prefer Db2 CLI master header when available; otherwise use standard ODBC headers.
-#if __has_include(<sqlcli1.h>)
+#if __has_include( <sqlcli1.h>)
 #include <sqlcli1.h>
 #else
 #include <sql.h>
@@ -57,7 +57,7 @@
 
 // Standard ODBC convenience macro; some older CLI headers omit it.
 #ifndef SQL_SUCCEEDED
-#define SQL_SUCCEEDED(rc) (((rc) & (~1)) == 0)
+#define SQL_SUCCEEDED( rc ) ( ( ( rc ) & ( ~1 ) ) == 0 )
 #endif
 
 // Db2 CLI-specific SQL type constants.
@@ -65,31 +65,31 @@
 // (unixodbc-dev on Linux CI) do not.  Guard with #ifndef so there is
 // no conflict when sqlcli1.h is present.
 #ifndef SQL_BLOB
-#define SQL_BLOB (-98)
+#define SQL_BLOB ( -98 )
 #endif
 #ifndef SQL_CLOB
-#define SQL_CLOB (-99)
+#define SQL_CLOB ( -99 )
 #endif
 #ifndef SQL_DBCLOB
-#define SQL_DBCLOB (-350)
+#define SQL_DBCLOB ( -350 )
 #endif
 #ifndef SQL_XML
-#define SQL_XML (-370)
+#define SQL_XML ( -370 )
 #endif
 #ifndef SQL_GRAPHIC
-#define SQL_GRAPHIC (-95)
+#define SQL_GRAPHIC ( -95 )
 #endif
 #ifndef SQL_VARGRAPHIC
-#define SQL_VARGRAPHIC (-96)
+#define SQL_VARGRAPHIC ( -96 )
 #endif
 #ifndef SQL_LONGVARGRAPHIC
-#define SQL_LONGVARGRAPHIC (-97)
+#define SQL_LONGVARGRAPHIC ( -97 )
 #endif
 #ifndef SQL_DECFLOAT
-#define SQL_DECFLOAT (-360)
+#define SQL_DECFLOAT ( -360 )
 #endif
 #ifndef SQL_BOOLEAN
 #define SQL_BOOLEAN 16
 #endif
 
-#endif  // ADBC_DRIVER_DB2_DB2_ODBC_H
+#endif // ADBC_DRIVER_DB2_DB2_ODBC_H

@@ -41,60 +41,58 @@ namespace adbc::db2
  *  Output = None
  *  Return Values = Status with diagnostic details and SQLSTATE attached
  **************************************************************************/
-Status Db2MakeStatus(
-    AdbcStatusCode code,
-    SQLSMALLINT handle_type,
-    SQLHANDLE handle,
-    const char* fallback_msg )
+Status Db2MakeStatus( AdbcStatusCode code,
+                      SQLSMALLINT handle_type,
+                      SQLHANDLE handle,
+                      const char* fallback_msg )
 {
-    SQLCHAR      sql_state[DB2ADBC_DIAG_STATE_LEN] = {0};
-    SQLINTEGER   native_err  = 0;
-    SQLCHAR      msg_buf[DB2ADBC_DIAG_MSG_BUF_LEN] = {0};
-    SQLSMALLINT  msg_len     = 0;
-    SQLRETURN    rc          = SQL_SUCCESS;
-    SQLSMALLINT  rec_num     = 1;
-    std::string  full_msg;
-    std::string  first_state;
-    bool         got_any     = false;
+    SQLCHAR sql_state[DB2ADBC_DIAG_STATE_LEN] = { 0 };
+    SQLINTEGER native_err = 0;
+    SQLCHAR msg_buf[DB2ADBC_DIAG_MSG_BUF_LEN] = { 0 };
+    SQLSMALLINT msg_len = 0;
+    SQLRETURN rc = SQL_SUCCESS;
+    SQLSMALLINT rec_num = 1;
+    std::string full_msg;
+    std::string first_state;
+    bool got_any = false;
 
-/*
- *  Guard: if the handle is null there is nothing to query.
- */
+    /*
+     *  Guard: if the handle is null there is nothing to query.
+     */
 
     if( handle == SQL_NULL_HANDLE )
     {
-        return( Status( code, fallback_msg ) );
+        return ( Status( code, fallback_msg ) );
     }
 
-/*
- *  Prepend the fallback message as context so the caller's label
- *  (e.g. "SQLDriverConnect failed") always appears first.
- */
+    /*
+     *  Prepend the fallback message as context so the caller's label
+     *  (e.g. "SQLDriverConnect failed") always appears first.
+     */
 
-    full_msg  = fallback_msg;
+    full_msg = fallback_msg;
     full_msg += " —";
 
-/*
- *  Loop over all diagnostic records.  SQLGetDiagRec returns SQL_NO_DATA
- *  when there are no more records for this handle.
- */
+    /*
+     *  Loop over all diagnostic records.  SQLGetDiagRec returns SQL_NO_DATA
+     *  when there are no more records for this handle.
+     */
 
-    for( rec_num = 1; ; rec_num++ )
+    for( rec_num = 1;; rec_num++ )
     {
         std::memset( sql_state, 0, sizeof( sql_state ) );
-        std::memset( msg_buf,   0, sizeof( msg_buf ) );
-        msg_len    = 0;
+        std::memset( msg_buf, 0, sizeof( msg_buf ) );
+        msg_len = 0;
         native_err = 0;
 
-        rc = SQLGetDiagRec(
-                 handle_type,
-                 handle,
-                 rec_num,
-                 sql_state,
-                 &native_err,
-                 msg_buf,
-                 static_cast<SQLSMALLINT>( sizeof( msg_buf ) ),
-                 &msg_len );
+        rc = SQLGetDiagRec( handle_type,
+                            handle,
+                            rec_num,
+                            sql_state,
+                            &native_err,
+                            msg_buf,
+                            static_cast<SQLSMALLINT>( sizeof( msg_buf ) ),
+                            &msg_len );
 
         if( rc == SQL_NO_DATA )
         {
@@ -108,18 +106,18 @@ Status Db2MakeStatus(
 
         got_any = true;
 
-/*
- *  Save the SQLSTATE from the first record — it is the primary one.
- */
+        /*
+         *  Save the SQLSTATE from the first record — it is the primary one.
+         */
 
         if( rec_num == 1 )
         {
             first_state = reinterpret_cast<const char*>( sql_state );
         }
 
-/*
- *  Append " [SQLSTATE] native_code: message text" to the full message.
- */
+        /*
+         *  Append " [SQLSTATE] native_code: message text" to the full message.
+         */
 
         full_msg += " [";
         full_msg += reinterpret_cast<const char*>( sql_state );
@@ -128,13 +126,13 @@ Status Db2MakeStatus(
         full_msg += ": ";
         full_msg += reinterpret_cast<const char*>( msg_buf );
 
-/*
- *  Separate multiple records with a semicolon.
- */
+        /*
+         *  Separate multiple records with a semicolon.
+         */
 
         full_msg += ";";
 
-    }  // end for( rec_num )
+    } // end for( rec_num )
 
     if( !got_any )
     {
@@ -142,18 +140,18 @@ Status Db2MakeStatus(
         full_msg += DB2ADBC_MSG_NO_DIAG;
     }
 
-/*
- *  Build the Status and attach the primary SQLSTATE.
- */
+    /*
+     *  Build the Status and attach the primary SQLSTATE.
+     */
 
-    Status  result( code, full_msg );
+    Status result( code, full_msg );
 
     if( !first_state.empty() )
     {
         result.SetSqlState( first_state );
     }
 
-    return( result );
+    return ( result );
 }
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2

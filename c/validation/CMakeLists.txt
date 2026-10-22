@@ -25,11 +25,15 @@ target_link_libraries(adbc_validation_util PUBLIC adbc_driver_common GTest::gtes
                                                   GTest::gmock)
 
 add_library(adbc_validation OBJECT
-            adbc_validation.cpp adbc_validation_connection.cpp adbc_validation_database.cpp
-            adbc_validation_statement.cpp)
+            adbc_validation.cpp adbc_validation_connection.cpp
+            adbc_validation_database.cpp adbc_validation_statement.cpp)
 adbc_configure_target(adbc_validation)
 target_compile_features(adbc_validation PRIVATE cxx_std_17)
 target_include_directories(adbc_validation SYSTEM PRIVATE "${REPOSITORY_ROOT}/c/include/"
                                                           "${REPOSITORY_ROOT}/c/driver/")
-target_link_libraries(adbc_validation PUBLIC adbc_driver_common adbc_driver_framework
-                                             adbc_validation_util GTest::gtest GTest::gmock)
+target_link_libraries(adbc_validation
+                      PUBLIC adbc_driver_common
+                             adbc_driver_framework
+                             adbc_validation_util
+                             GTest::gtest
+                             GTest::gmock)

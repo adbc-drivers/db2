@@ -30,251 +30,326 @@
 #include "driver/framework/objects.h"
 #include "driver/framework/utility.h"
 
-namespace adbc::driver {
-  /// \brief The CRTP base implementation of an AdbcConnection.
-  ///
-  /// Derived should override and implement the Impl methods, but not others.
-  /// Overridden methods should defer to the superclass version at the end.
-  /// (The Base typedef is provided to make this easier.)  Derived should also
-  /// define a constexpr static symbol called kErrorPrefix that is used to
-  /// construct error messages.
-  template <typename Derived>
-  class Connection : public ObjectBase {
-   public:
+namespace adbc::driver
+{
+/// \brief The CRTP base implementation of an AdbcConnection.
+///
+/// Derived should override and implement the Impl methods, but not others.
+/// Overridden methods should defer to the superclass version at the end.
+/// (The Base typedef is provided to make this easier.)  Derived should also
+/// define a constexpr static symbol called kErrorPrefix that is used to
+/// construct error messages.
+template <typename Derived> class Connection : public ObjectBase
+{
+  public:
     using Base = Connection<Derived>;
 
     /// \brief Whether autocommit is enabled or not (by default: enabled).
-    enum class AutocommitState {
-      kAutocommit,
-      kTransaction,
+    enum class AutocommitState
+    {
+        kAutocommit,
+        kTransaction,
     };
 
-    Connection() : ObjectBase() {}
+    Connection() : ObjectBase()
+    {
+    }
     ~Connection() = default;
 
     /// \internal
-    AdbcStatusCode Init(void* parent, AdbcError* error) override {
-      if (auto status = impl().InitImpl(parent); !status.ok()) {
-        return status.ToAdbc(error);
-      }
-      return ObjectBase::Init(parent, error);
-    }
-
-    /// \internal
-    AdbcStatusCode Cancel(AdbcError* error) { return ADBC_STATUS_NOT_IMPLEMENTED; }
-
-    /// \internal
-    AdbcStatusCode Commit(AdbcError* error) {
-      switch (autocommit_) {
-        case AutocommitState::kAutocommit:
-          return status::InvalidState(Derived::kErrorPrefix,
-                                      " No active transaction, cannot commit")
-              .ToAdbc(error);
-        case AutocommitState::kTransaction:
-          return impl().CommitImpl().ToAdbc(error);
-      }
-      assert(false);
-      return ADBC_STATUS_INTERNAL;
-    }
-
-    /// \internal
-    AdbcStatusCode GetInfo(const uint32_t* info_codes, size_t info_codes_length,
-                           ArrowArrayStream* out, AdbcError* error) {
-      if (!out) {
-        RAISE_STATUS(error, status::InvalidArgument("out must be non-null"));
-      }
-
-      std::vector<uint32_t> codes(info_codes, info_codes + info_codes_length);
-      std::vector<InfoValue> infos;
-      RAISE_RESULT(error, infos, impl().InfoImpl(codes));
-      RAISE_STATUS(error, MakeGetInfoStream(infos, out));
-      return ADBC_STATUS_OK;
-    }
-
-    /// \internal
-    AdbcStatusCode GetObjects(int c_depth, const char* catalog, const char* db_schema,
-                              const char* table_name, const char** table_type,
-                              const char* column_name, ArrowArrayStream* out,
-                              AdbcError* error) {
-      const auto catalog_filter =
-          catalog ? std::make_optional(std::string_view(catalog)) : std::nullopt;
-      const auto schema_filter =
-          db_schema ? std::make_optional(std::string_view(db_schema)) : std::nullopt;
-      const auto table_filter =
-          table_name ? std::make_optional(std::string_view(table_name)) : std::nullopt;
-      const auto column_filter =
-          column_name ? std::make_optional(std::string_view(column_name)) : std::nullopt;
-      std::vector<std::string_view> table_type_filter;
-      while (table_type && *table_type) {
-        if (*table_type) {
-          table_type_filter.push_back(std::string_view(*table_type));
+    AdbcStatusCode Init( void* parent, AdbcError* error ) override
+    {
+        if( auto status = impl().InitImpl( parent ); !status.ok() )
+        {
+            return status.ToAdbc( error );
         }
-        table_type++;
-      }
+        return ObjectBase::Init( parent, error );
+    }
 
-      GetObjectsDepth depth = GetObjectsDepth::kColumns;
-      switch (c_depth) {
+    /// \internal
+    AdbcStatusCode Cancel( AdbcError* error )
+    {
+        return ADBC_STATUS_NOT_IMPLEMENTED;
+    }
+
+    /// \internal
+    AdbcStatusCode Commit( AdbcError* error )
+    {
+        switch( autocommit_ )
+        {
+        case AutocommitState::kAutocommit:
+            return status::InvalidState( Derived::kErrorPrefix,
+                                         " No active transaction, cannot commit" )
+                .ToAdbc( error );
+        case AutocommitState::kTransaction:
+            return impl().CommitImpl().ToAdbc( error );
+        }
+        assert( false );
+        return ADBC_STATUS_INTERNAL;
+    }
+
+    /// \internal
+    AdbcStatusCode GetInfo( const uint32_t* info_codes,
+                            size_t info_codes_length,
+                            ArrowArrayStream* out,
+                            AdbcError* error )
+    {
+        if( !out )
+        {
+            RAISE_STATUS( error, status::InvalidArgument( "out must be non-null" ) );
+        }
+
+        std::vector<uint32_t> codes( info_codes, info_codes + info_codes_length );
+        std::vector<InfoValue> infos;
+        RAISE_RESULT( error, infos, impl().InfoImpl( codes ) );
+        RAISE_STATUS( error, MakeGetInfoStream( infos, out ) );
+        return ADBC_STATUS_OK;
+    }
+
+    /// \internal
+    AdbcStatusCode GetObjects( int c_depth,
+                               const char* catalog,
+                               const char* db_schema,
+                               const char* table_name,
+                               const char** table_type,
+                               const char* column_name,
+                               ArrowArrayStream* out,
+                               AdbcError* error )
+    {
+        const auto catalog_filter =
+            catalog ? std::make_optional( std::string_view( catalog ) ) : std::nullopt;
+        const auto schema_filter =
+            db_schema ? std::make_optional( std::string_view( db_schema ) )
+                      : std::nullopt;
+        const auto table_filter =
+            table_name ? std::make_optional( std::string_view( table_name ) )
+                       : std::nullopt;
+        const auto column_filter =
+            column_name ? std::make_optional( std::string_view( column_name ) )
+                        : std::nullopt;
+        std::vector<std::string_view> table_type_filter;
+        while( table_type && *table_type )
+        {
+            if( *table_type )
+            {
+                table_type_filter.push_back( std::string_view( *table_type ) );
+            }
+            table_type++;
+        }
+
+        GetObjectsDepth depth = GetObjectsDepth::kColumns;
+        switch( c_depth )
+        {
         case ADBC_OBJECT_DEPTH_CATALOGS:
-          depth = GetObjectsDepth::kCatalogs;
-          break;
+            depth = GetObjectsDepth::kCatalogs;
+            break;
         case ADBC_OBJECT_DEPTH_COLUMNS:
-          depth = GetObjectsDepth::kColumns;
-          break;
+            depth = GetObjectsDepth::kColumns;
+            break;
         case ADBC_OBJECT_DEPTH_DB_SCHEMAS:
-          depth = GetObjectsDepth::kSchemas;
-          break;
+            depth = GetObjectsDepth::kSchemas;
+            break;
         case ADBC_OBJECT_DEPTH_TABLES:
-          depth = GetObjectsDepth::kTables;
-          break;
+            depth = GetObjectsDepth::kTables;
+            break;
         default:
-          return status::InvalidArgument(Derived::kErrorPrefix,
-                                         " GetObjects: invalid depth ", c_depth)
-              .ToAdbc(error);
-      }
-
-      std::unique_ptr<GetObjectsHelper> helper;
-      RAISE_RESULT(error, helper, impl().GetObjectsImpl());
-      auto status = BuildGetObjects(helper.get(), depth, catalog_filter, schema_filter,
-                                    table_filter, column_filter, table_type_filter, out);
-      RAISE_STATUS(error, helper->Close());
-      RAISE_STATUS(error, status);
-      return ADBC_STATUS_OK;
-    }
-
-    /// \internal
-    Result<Option> GetOption(std::string_view key) override {
-      if (key == ADBC_CONNECTION_OPTION_AUTOCOMMIT) {
-        switch (autocommit_) {
-          case AutocommitState::kAutocommit:
-            return driver::Option(ADBC_OPTION_VALUE_ENABLED);
-          case AutocommitState::kTransaction:
-            return driver::Option(ADBC_OPTION_VALUE_DISABLED);
+            return status::InvalidArgument(
+                       Derived::kErrorPrefix, " GetObjects: invalid depth ", c_depth )
+                .ToAdbc( error );
         }
-      } else if (key == ADBC_CONNECTION_OPTION_CURRENT_CATALOG) {
-        std::optional<std::string> catalog;
-        UNWRAP_RESULT(catalog, impl().GetCurrentCatalogImpl());
-        if (catalog) {
-          return driver::Option(std::move(*catalog));
+
+        std::unique_ptr<GetObjectsHelper> helper;
+        RAISE_RESULT( error, helper, impl().GetObjectsImpl() );
+        auto status = BuildGetObjects( helper.get(),
+                                       depth,
+                                       catalog_filter,
+                                       schema_filter,
+                                       table_filter,
+                                       column_filter,
+                                       table_type_filter,
+                                       out );
+        RAISE_STATUS( error, helper->Close() );
+        RAISE_STATUS( error, status );
+        return ADBC_STATUS_OK;
+    }
+
+    /// \internal
+    Result<Option> GetOption( std::string_view key ) override
+    {
+        if( key == ADBC_CONNECTION_OPTION_AUTOCOMMIT )
+        {
+            switch( autocommit_ )
+            {
+            case AutocommitState::kAutocommit:
+                return driver::Option( ADBC_OPTION_VALUE_ENABLED );
+            case AutocommitState::kTransaction:
+                return driver::Option( ADBC_OPTION_VALUE_DISABLED );
+            }
         }
-        return driver::Option();
-      } else if (key == ADBC_CONNECTION_OPTION_CURRENT_DB_SCHEMA) {
-        std::optional<std::string> schema;
-        UNWRAP_RESULT(schema, impl().GetCurrentSchemaImpl());
-        if (schema) {
-          return driver::Option(std::move(*schema));
+        else if( key == ADBC_CONNECTION_OPTION_CURRENT_CATALOG )
+        {
+            std::optional<std::string> catalog;
+            UNWRAP_RESULT( catalog, impl().GetCurrentCatalogImpl() );
+            if( catalog )
+            {
+                return driver::Option( std::move( *catalog ) );
+            }
+            return driver::Option();
         }
-        return driver::Option();
-      }
-      return status::NotImplemented(Derived::kErrorPrefix, " Unknown connection option ",
-                                    key);
+        else if( key == ADBC_CONNECTION_OPTION_CURRENT_DB_SCHEMA )
+        {
+            std::optional<std::string> schema;
+            UNWRAP_RESULT( schema, impl().GetCurrentSchemaImpl() );
+            if( schema )
+            {
+                return driver::Option( std::move( *schema ) );
+            }
+            return driver::Option();
+        }
+        return status::NotImplemented(
+            Derived::kErrorPrefix, " Unknown connection option ", key );
     }
 
     /// \internal
-    AdbcStatusCode GetStatistics(const char* catalog, const char* db_schema,
-                                 const char* table_name, char approximate,
-                                 ArrowArrayStream* out, AdbcError* error) {
-      const auto catalog_filter =
-          catalog ? std::make_optional(std::string_view(catalog)) : std::nullopt;
-      const auto schema_filter =
-          db_schema ? std::make_optional(std::string_view(db_schema)) : std::nullopt;
-      const auto table_filter =
-          table_name ? std::make_optional(std::string_view(table_name)) : std::nullopt;
+    AdbcStatusCode GetStatistics( const char* catalog,
+                                  const char* db_schema,
+                                  const char* table_name,
+                                  char approximate,
+                                  ArrowArrayStream* out,
+                                  AdbcError* error )
+    {
+        const auto catalog_filter =
+            catalog ? std::make_optional( std::string_view( catalog ) ) : std::nullopt;
+        const auto schema_filter =
+            db_schema ? std::make_optional( std::string_view( db_schema ) )
+                      : std::nullopt;
+        const auto table_filter =
+            table_name ? std::make_optional( std::string_view( table_name ) )
+                       : std::nullopt;
 
-      struct ArrowSchema schema;
-      std::memset(&schema, 0, sizeof(schema));
-      struct ArrowArray array;
-      std::memset(&array, 0, sizeof(array));
-      RAISE_STATUS(error,
-                   impl().GetStatisticsImpl(catalog_filter, schema_filter, table_filter,
-                                            approximate != 0, &schema, &array));
-      MakeArrayStream(&schema, &array, out);
-      return ADBC_STATUS_OK;
+        struct ArrowSchema schema;
+        std::memset( &schema, 0, sizeof( schema ) );
+        struct ArrowArray array;
+        std::memset( &array, 0, sizeof( array ) );
+        RAISE_STATUS( error,
+                      impl().GetStatisticsImpl( catalog_filter,
+                                                schema_filter,
+                                                table_filter,
+                                                approximate != 0,
+                                                &schema,
+                                                &array ) );
+        MakeArrayStream( &schema, &array, out );
+        return ADBC_STATUS_OK;
     }
 
     /// \internal
-    AdbcStatusCode GetStatisticNames(ArrowArrayStream* out, AdbcError* error) {
-      struct ArrowSchema schema;
-      std::memset(&schema, 0, sizeof(schema));
-      struct ArrowArray array;
-      std::memset(&array, 0, sizeof(array));
-      RAISE_STATUS(error, impl().GetStatisticNamesImpl(&schema, &array));
-      MakeArrayStream(&schema, &array, out);
-      return ADBC_STATUS_OK;
+    AdbcStatusCode GetStatisticNames( ArrowArrayStream* out, AdbcError* error )
+    {
+        struct ArrowSchema schema;
+        std::memset( &schema, 0, sizeof( schema ) );
+        struct ArrowArray array;
+        std::memset( &array, 0, sizeof( array ) );
+        RAISE_STATUS( error, impl().GetStatisticNamesImpl( &schema, &array ) );
+        MakeArrayStream( &schema, &array, out );
+        return ADBC_STATUS_OK;
     }
 
     /// \internal
-    AdbcStatusCode GetTableSchema(const char* catalog, const char* db_schema,
-                                  const char* table_name, ArrowSchema* schema,
-                                  AdbcError* error) {
-      if (!table_name) {
-        return status::InvalidArgument(Derived::kErrorPrefix,
-                                       " GetTableSchema: must provide table_name")
-            .ToAdbc(error);
-      }
-      std::memset(schema, 0, sizeof(*schema));
-      std::optional<std::string_view> catalog_param =
-          catalog ? std::make_optional(std::string_view(catalog)) : std::nullopt;
-      std::optional<std::string_view> db_schema_param =
-          db_schema ? std::make_optional(std::string_view(db_schema)) : std::nullopt;
-      std::string_view table_name_param = table_name;
+    AdbcStatusCode GetTableSchema( const char* catalog,
+                                   const char* db_schema,
+                                   const char* table_name,
+                                   ArrowSchema* schema,
+                                   AdbcError* error )
+    {
+        if( !table_name )
+        {
+            return status::InvalidArgument( Derived::kErrorPrefix,
+                                            " GetTableSchema: must provide table_name" )
+                .ToAdbc( error );
+        }
+        std::memset( schema, 0, sizeof( *schema ) );
+        std::optional<std::string_view> catalog_param =
+            catalog ? std::make_optional( std::string_view( catalog ) ) : std::nullopt;
+        std::optional<std::string_view> db_schema_param =
+            db_schema ? std::make_optional( std::string_view( db_schema ) )
+                      : std::nullopt;
+        std::string_view table_name_param = table_name;
 
-      return impl()
-          .GetTableSchemaImpl(catalog_param, db_schema_param, table_name_param, schema)
-          .ToAdbc(error);
+        return impl()
+            .GetTableSchemaImpl(
+                catalog_param, db_schema_param, table_name_param, schema )
+            .ToAdbc( error );
     }
 
     /// \internal
-    AdbcStatusCode GetTableTypes(ArrowArrayStream* out, AdbcError* error) {
-      if (!out) {
-        RAISE_STATUS(error, status::InvalidArgument("out must be non-null"));
-      }
+    AdbcStatusCode GetTableTypes( ArrowArrayStream* out, AdbcError* error )
+    {
+        if( !out )
+        {
+            RAISE_STATUS( error, status::InvalidArgument( "out must be non-null" ) );
+        }
 
-      std::vector<std::string> table_types;
-      RAISE_RESULT(error, table_types, impl().GetTableTypesImpl());
-      RAISE_STATUS(error, MakeTableTypesStream(table_types, out));
-      return ADBC_STATUS_OK;
+        std::vector<std::string> table_types;
+        RAISE_RESULT( error, table_types, impl().GetTableTypesImpl() );
+        RAISE_STATUS( error, MakeTableTypesStream( table_types, out ) );
+        return ADBC_STATUS_OK;
     }
 
     /// \internal
-    AdbcStatusCode ReadPartition(const uint8_t* serialized_partition,
-                                 size_t serialized_length, ArrowArrayStream* out,
-                                 AdbcError* error) {
-      return ADBC_STATUS_NOT_IMPLEMENTED;
+    AdbcStatusCode ReadPartition( const uint8_t* serialized_partition,
+                                  size_t serialized_length,
+                                  ArrowArrayStream* out,
+                                  AdbcError* error )
+    {
+        return ADBC_STATUS_NOT_IMPLEMENTED;
     }
 
     /// \internal
-    AdbcStatusCode Release(AdbcError* error) override {
-      return impl().ReleaseImpl().ToAdbc(error);
+    AdbcStatusCode Release( AdbcError* error ) override
+    {
+        return impl().ReleaseImpl().ToAdbc( error );
     }
 
     /// \internal
-    AdbcStatusCode Rollback(AdbcError* error) {
-      switch (autocommit_) {
+    AdbcStatusCode Rollback( AdbcError* error )
+    {
+        switch( autocommit_ )
+        {
         case AutocommitState::kAutocommit:
-          return status::InvalidState(Derived::kErrorPrefix,
-                                      " No active transaction, cannot rollback")
-              .ToAdbc(error);
+            return status::InvalidState( Derived::kErrorPrefix,
+                                         " No active transaction, cannot rollback" )
+                .ToAdbc( error );
         case AutocommitState::kTransaction:
-          return impl().RollbackImpl().ToAdbc(error);
-      }
-      assert(false);
-      return ADBC_STATUS_INTERNAL;
+            return impl().RollbackImpl().ToAdbc( error );
+        }
+        assert( false );
+        return ADBC_STATUS_INTERNAL;
     }
 
     /// \internal
-    AdbcStatusCode SetOption(std::string_view key, Option value,
-                             AdbcError* error) override {
-      return impl().SetOptionImpl(key, value).ToAdbc(error);
+    AdbcStatusCode
+    SetOption( std::string_view key, Option value, AdbcError* error ) override
+    {
+        return impl().SetOptionImpl( key, value ).ToAdbc( error );
     }
 
     /// \brief Commit the current transaction and begin a new transaction.
     ///
     /// Only called when autocommit is disabled.
-    Status CommitImpl() { return status::NotImplemented("Commit"); }
+    Status CommitImpl()
+    {
+        return status::NotImplemented( "Commit" );
+    }
 
-    Result<std::optional<std::string>> GetCurrentCatalogImpl() { return std::nullopt; }
+    Result<std::optional<std::string>> GetCurrentCatalogImpl()
+    {
+        return std::nullopt;
+    }
 
-    Result<std::optional<std::string>> GetCurrentSchemaImpl() { return std::nullopt; }
+    Result<std::optional<std::string>> GetCurrentSchemaImpl()
+    {
+        return std::nullopt;
+    }
 
     /// \brief Query the database catalog.
     ///
@@ -282,76 +357,109 @@ namespace adbc::driver {
     /// querying the catalog in a certain manner, embodied in the helper class
     /// returned here.  If the database can directly implement GetObjects, then
     /// directly override GetObjects instead of using this helper.
-    Result<std::unique_ptr<GetObjectsHelper>> GetObjectsImpl() {
-      return std::make_unique<GetObjectsHelper>();
+    Result<std::unique_ptr<GetObjectsHelper>> GetObjectsImpl()
+    {
+        return std::make_unique<GetObjectsHelper>();
     }
 
-    Status GetTableSchemaImpl(std::optional<std::string_view> catalog,
+    Status GetTableSchemaImpl( std::optional<std::string_view> catalog,
+                               std::optional<std::string_view> db_schema,
+                               std::string_view table_name,
+                               ArrowSchema* schema )
+    {
+        return status::NotImplemented( "GetTableSchema" );
+    }
+
+    Result<std::vector<std::string>> GetTableTypesImpl()
+    {
+        return std::vector<std::string>();
+    }
+
+    Status GetStatisticsImpl( std::optional<std::string_view> catalog,
                               std::optional<std::string_view> db_schema,
-                              std::string_view table_name, ArrowSchema* schema) {
-      return status::NotImplemented("GetTableSchema");
+                              std::optional<std::string_view> table_name,
+                              bool approximate,
+                              ArrowSchema* schema,
+                              ArrowArray* array )
+    {
+        return status::NotImplemented( "GetStatistics" );
     }
 
-    Result<std::vector<std::string>> GetTableTypesImpl() {
-      return std::vector<std::string>();
+    Status GetStatisticNamesImpl( ArrowSchema* schema, ArrowArray* array )
+    {
+        return status::NotImplemented( "GetStatisticNames" );
     }
 
-    Status GetStatisticsImpl(std::optional<std::string_view> catalog,
-                             std::optional<std::string_view> db_schema,
-                             std::optional<std::string_view> table_name, bool approximate,
-                             ArrowSchema* schema, ArrowArray* array) {
-      return status::NotImplemented("GetStatistics");
+    Result<std::vector<InfoValue>> InfoImpl( const std::vector<uint32_t>& codes )
+    {
+        return std::vector<InfoValue>{};
     }
 
-    Status GetStatisticNamesImpl(ArrowSchema* schema, ArrowArray* array) {
-      return status::NotImplemented("GetStatisticNames");
-    }
-
-    Result<std::vector<InfoValue>> InfoImpl(const std::vector<uint32_t>& codes) {
-      return std::vector<InfoValue>{};
-    }
-
-    Status InitImpl(void* parent) { return status::Ok(); }
-
-    Status ReleaseImpl() { return status::Ok(); }
-
-    Status RollbackImpl() { return status::NotImplemented("Rollback"); }
-
-    Status SetOptionImpl(std::string_view key, Option value) {
-      if (key == ADBC_CONNECTION_OPTION_AUTOCOMMIT) {
-        bool enabled;
-        UNWRAP_RESULT(enabled, value.AsBool());
-        switch (autocommit_) {
-          case AutocommitState::kAutocommit: {
-            if (!enabled) {
-              UNWRAP_STATUS(impl().ToggleAutocommitImpl(false));
-              autocommit_ = AutocommitState::kTransaction;
-            }
-            break;
-          }
-          case AutocommitState::kTransaction: {
-            if (enabled) {
-              UNWRAP_STATUS(impl().ToggleAutocommitImpl(true));
-              autocommit_ = AutocommitState::kAutocommit;
-            }
-            break;
-          }
-        }
+    Status InitImpl( void* parent )
+    {
         return status::Ok();
-      }
-      return status::NotImplemented(Derived::kErrorPrefix, " Unknown connection option ",
-                                    key, "=", value.Format());
     }
 
-    Status ToggleAutocommitImpl(bool enable_autocommit) {
-      return status::NotImplemented(Derived::kErrorPrefix, " Cannot change autocommit");
+    Status ReleaseImpl()
+    {
+        return status::Ok();
     }
 
-   protected:
+    Status RollbackImpl()
+    {
+        return status::NotImplemented( "Rollback" );
+    }
+
+    Status SetOptionImpl( std::string_view key, Option value )
+    {
+        if( key == ADBC_CONNECTION_OPTION_AUTOCOMMIT )
+        {
+            bool enabled;
+            UNWRAP_RESULT( enabled, value.AsBool() );
+            switch( autocommit_ )
+            {
+            case AutocommitState::kAutocommit:
+            {
+                if( !enabled )
+                {
+                    UNWRAP_STATUS( impl().ToggleAutocommitImpl( false ) );
+                    autocommit_ = AutocommitState::kTransaction;
+                }
+                break;
+            }
+            case AutocommitState::kTransaction:
+            {
+                if( enabled )
+                {
+                    UNWRAP_STATUS( impl().ToggleAutocommitImpl( true ) );
+                    autocommit_ = AutocommitState::kAutocommit;
+                }
+                break;
+            }
+            }
+            return status::Ok();
+        }
+        return status::NotImplemented( Derived::kErrorPrefix,
+                                       " Unknown connection option ",
+                                       key,
+                                       "=",
+                                       value.Format() );
+    }
+
+    Status ToggleAutocommitImpl( bool enable_autocommit )
+    {
+        return status::NotImplemented( Derived::kErrorPrefix,
+                                       " Cannot change autocommit" );
+    }
+
+  protected:
     AutocommitState autocommit_ = AutocommitState::kAutocommit;
 
-   private:
-    Derived& impl() { return static_cast<Derived&>(*this); }
-  };
+  private:
+    Derived& impl()
+    {
+        return static_cast<Derived&>( *this );
+    }
+};
 
-}  // namespace adbc::driver
+} // namespace adbc::driver
