@@ -131,7 +131,7 @@ Db2Statement::Db2Statement()
 /**************************************************************************
  *  Function Name = SetOptionImpl
  *  Descriptive Name = Set statement option key/value
- *  Function = Handles adbc.db2.query.batch_rows and forwards other keys.
+ *  Function = Handles db2.query.batch_rows and forwards other keys.
  *  Input = key — Option key name
  *          value — Option value (string, int64, etc.)
  *  Output = None

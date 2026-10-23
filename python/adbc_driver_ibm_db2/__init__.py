@@ -198,17 +198,17 @@ class DatabaseOptions:
     URI = "uri"
 
     #: Enable TLS — set to ``"SSL"`` to activate an encrypted connection.
-    SSL_SECURITY = "adbc.db2.ssl.security"
+    SSL_SECURITY = "db2.ssl.security"
 
     #: Path to the client GSKit key database (``.kdb``).
-    SSL_CLIENT_KEYSTOREDB = "adbc.db2.ssl.client_keystoredb"
+    SSL_CLIENT_KEYSTOREDB = "db2.ssl.client_keystoredb"
 
     #: Path to the keystore stash file (``.sth``).
-    SSL_CLIENT_KEYSTASH = "adbc.db2.ssl.client_keystash"
+    SSL_CLIENT_KEYSTASH = "db2.ssl.client_keystash"
 
     #: Path to the server ARM certificate (``.arm``).
     #: Required when the server uses a self-signed GSKit9 certificate.
-    SSL_SERVER_CERT = "adbc.db2.ssl.server_certificate"
+    SSL_SERVER_CERT = "db2.ssl.server_certificate"
 
 
 def connect(

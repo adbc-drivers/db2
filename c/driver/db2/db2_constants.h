@@ -258,15 +258,15 @@
  *                                   Used when the server cert is not in the
  *                                   client keystore (self-signed / community).
  */
-#define DB2ADBC_OPT_SSL_SECURITY "adbc.db2.ssl.security"
-#define DB2ADBC_OPT_SSL_KEYSTOREDB "adbc.db2.ssl.client_keystoredb"
-#define DB2ADBC_OPT_SSL_KEYSTASH "adbc.db2.ssl.client_keystash"
-#define DB2ADBC_OPT_SSL_SERVER_CERT "adbc.db2.ssl.server_certificate"
+#define DB2ADBC_OPT_SSL_SECURITY "db2.ssl.security"
+#define DB2ADBC_OPT_SSL_KEYSTOREDB "db2.ssl.client_keystoredb"
+#define DB2ADBC_OPT_SSL_KEYSTASH "db2.ssl.client_keystash"
+#define DB2ADBC_OPT_SSL_SERVER_CERT "db2.ssl.server_certificate"
 
 /*
  *  Statement option keys.
  */
-#define DB2ADBC_OPT_QUERY_BATCH_ROWS "adbc.db2.query.batch_rows"
+#define DB2ADBC_OPT_QUERY_BATCH_ROWS "db2.query.batch_rows"
 
 /*
  *  Db2 CLI DSN keyword strings for SSL configuration.
