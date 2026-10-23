@@ -232,7 +232,7 @@
 #define DB2ADBC_WCHAR_FETCH_BUF_LEN      8192
 
 /*
- *  UTF-8 output buffer for iconv transcoding.
+ *  UTF-8 output buffer for UTF-16LE to UTF-8 transcoding (simdutf).
  *
  *  Worst-case UTF-8 expansion from UCS-2 is 3 bytes per code unit
  *  (U+0800..U+FFFF range).  DB2ADBC_WCHAR_FETCH_BUF_LEN / 2 UCS-2

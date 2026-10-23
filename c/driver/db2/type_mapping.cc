@@ -89,7 +89,7 @@ ArrowType SqlTypeToArrowType( SQLSMALLINT sql_type )
 
 /*
  *  Wide-character / graphic types — fetched as UCS-2 via SQL_C_WCHAR,
- *  transcoded to UTF-8 by iconv in FetchBatch (M13).
+ *  transcoded to UTF-8 by simdutf in FetchBatch (M13).
  */
 
         case SQL_WCHAR:
@@ -224,7 +224,7 @@ SQLSMALLINT SqlTypeToCType( SQLSMALLINT sql_type )
 
 /*
  *  Wide-character / graphic types — fetch as UCS-2; FetchBatch transcodes
- *  to UTF-8 via iconv (M13).
+ *  to UTF-8 via simdutf (M13).
  */
 
         case SQL_WCHAR:

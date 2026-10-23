@@ -12,3 +12,7 @@ licensed under the Apache License 2.0.
 
 This product includes {fmt} (https://github.com/fmtlib/fmt),
 licensed under the MIT License.
+
+This product includes simdutf (https://github.com/simdutf/simdutf),
+licensed under the Apache License 2.0 (a copy of the MIT license is also
+provided by the project). The vendored copy is in c/vendor/simdutf.

@@ -121,8 +121,6 @@ endif()
 list(REMOVE_DUPLICATES DB2_RPATH_DIRS)
 link_directories(${DB2_RPATH_DIRS})
 
-find_package(Iconv REQUIRED)
-
 # ---------------------------------------------------------------------------
 # Driver library
 # ---------------------------------------------------------------------------
@@ -148,12 +146,12 @@ add_arrow_lib(adbc_driver_db2
               ${DB2_LIBRARY}
               adbc_driver_common
               adbc_driver_framework
-              Iconv::Iconv
+              simdutf::simdutf
               STATIC_LINK_LIBS
               ${DB2_LIBRARY}
               adbc_driver_common
               adbc_driver_framework
-              Iconv::Iconv)
+              simdutf::simdutf)
 
 foreach(LIB_TARGET ${ADBC_LIBRARIES})
   get_target_property(LIB_TARGET_TYPE ${LIB_TARGET} TYPE)

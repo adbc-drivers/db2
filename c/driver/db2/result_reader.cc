@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
-#include <iconv.h>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -31,6 +30,7 @@
 #include "db2_constants.h"
 #include "db2_errmsg.h"
 #include "db2_odbc.h"
+#include "db2_utf.h"
 #include "error.h"
 #include "nanoarrow/nanoarrow.h"
 #include "type_mapping.h"
@@ -913,37 +913,17 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                     } while( rc == SQL_SUCCESS_WITH_INFO );
 
                     {
-                        size_t  in_bytes  = waccum.size() * sizeof( SQLWCHAR );
-                        size_t  out_need  = in_bytes * DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
+                        size_t  utf8_len = 0;
 
-                        if( out_need > utf8_buf_.size() )
-                        {
-                            utf8_buf_.resize( out_need );
-                        }
-
-                        iconv_t  cd = iconv_open( "UTF-8", "UCS-2LE" );
-                        if( cd == reinterpret_cast<iconv_t>( -1 ) )
-                        {
-                            return( status::IO( DB2ADBC_MSG_WCHAR_ICONV_OPEN_FAILED ) );
-                        }
-
-                        char*   in_ptr    = reinterpret_cast<char*>( waccum.data() );
-                        size_t  out_bytes = utf8_buf_.size();
-                        char*   out_ptr   = utf8_buf_.data();
-
-                        size_t  conv_rc   = iconv(
-                            cd, &in_ptr, &in_bytes, &out_ptr, &out_bytes );
-                        iconv_close( cd );
-
-                        if( conv_rc == static_cast<size_t>( -1 ) )
-                        {
-                            return( status::IO( DB2ADBC_MSG_WCHAR_TRANSCODE_FAILED ) );
-                        }
+                        UNWRAP_STATUS( Db2Utf16LeToUtf8(
+                            reinterpret_cast<const char16_t*>( waccum.data() ),
+                            waccum.size(),
+                            utf8_buf_,
+                            utf8_len ) );
 
                         ArrowStringView  sv;
                         sv.data       = utf8_buf_.data();
-                        sv.size_bytes = static_cast<int64_t>(
-                            utf8_buf_.size() - out_bytes );
+                        sv.size_bytes = static_cast<int64_t>( utf8_len );
 
                         na_rc = ArrowArrayAppendString( array->children[col], sv );
                         if( na_rc != NANOARROW_OK )
@@ -1104,36 +1084,17 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                             w_chars = static_cast<size_t>( ind ) / sizeof( SQLWCHAR );
                         }
 
-                        size_t  in_bytes  = w_chars * sizeof( SQLWCHAR );
-                        size_t  out_need  = in_bytes * DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
-                        if( out_need > utf8_buf_.size() )
-                        {
-                            utf8_buf_.resize( out_need );
-                        }
+                        size_t  utf8_len = 0;
 
-                        iconv_t  cd = iconv_open( "UTF-8", "UCS-2LE" );
-                        if( cd == reinterpret_cast<iconv_t>( -1 ) )
-                        {
-                            return( status::IO( DB2ADBC_MSG_WCHAR_ICONV_OPEN_FAILED ) );
-                        }
-
-                        char*   in_ptr    = reinterpret_cast<char*>( ptr );
-                        size_t  out_bytes = utf8_buf_.size();
-                        char*   out_ptr   = utf8_buf_.data();
-
-                        size_t  conv_rc   = iconv(
-                            cd, &in_ptr, &in_bytes, &out_ptr, &out_bytes );
-                        iconv_close( cd );
-
-                        if( conv_rc == static_cast<size_t>( -1 ) )
-                        {
-                            return( status::IO( DB2ADBC_MSG_WCHAR_TRANSCODE_FAILED ) );
-                        }
+                        UNWRAP_STATUS( Db2Utf16LeToUtf8(
+                            reinterpret_cast<const char16_t*>( ptr ),
+                            w_chars,
+                            utf8_buf_,
+                            utf8_len ) );
 
                         ArrowStringView  sv;
                         sv.data       = utf8_buf_.data();
-                        sv.size_bytes = static_cast<int64_t>(
-                            utf8_buf_.size() - out_bytes );
+                        sv.size_bytes = static_cast<int64_t>( utf8_len );
                         na_rc = ArrowArrayAppendString( array->children[col], sv );
                         if( na_rc != NANOARROW_OK )
                         {

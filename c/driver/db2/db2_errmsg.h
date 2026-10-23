@@ -218,15 +218,12 @@ static const char DB2ADBC_MSG_SCHEMA_DATETIME_FAILED[] =
 
 /*
  * -----------------------------------------------------------------------
- *  result_reader.cc — WCHAR / iconv transcoding messages
+ *  result_reader.cc — WCHAR / UTF-16LE to UTF-8 transcoding messages
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_WCHAR_ICONV_OPEN_FAILED[] =
-    "[Db2] FetchBatch: iconv_open(UTF-8, UCS-2LE) failed";
-
 static const char DB2ADBC_MSG_WCHAR_TRANSCODE_FAILED[]  =
-    "[Db2] FetchBatch: iconv transcoding from UCS-2LE to UTF-8 failed";
+    "[Db2] FetchBatch: invalid UTF-16LE data, cannot transcode to UTF-8";
 
 static const char DB2ADBC_MSG_LOB_READ_FAILED[]         =
     "[Db2] FetchBatch: SQLGetData LOB streaming chunk read failed";

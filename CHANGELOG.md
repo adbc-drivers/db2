@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The native library keeps its name (`libadbc_driver_db2`).
 - The Db2 client libraries (`clidriver`) are provided by the `ibm_db` dependency and are not bundled.
 
+### Removed
+- **libiconv dependency** (LGPL): UTF-16LE to UTF-8 transcoding of `WCHAR`/`GRAPHIC` columns now uses vendored [simdutf](https://github.com/simdutf/simdutf) 9.3.2 (Apache-2.0). `find_package(Iconv)`, `Iconv::Iconv` and the Windows `vcpkg install libiconv` CI steps are gone, so the Windows wheel no longer needs `iconv-2.dll`.
+- Behaviour note: characters outside the Basic Multilingual Plane (surrogate pairs) are now decoded correctly, and an unpaired surrogate returns an error instead of being passed through.
+
 ### Fixed
 - Windows CI: static/shared library name collision, `/W4 /WX` warnings, and test linkage.
 - Array ingest: DATE32 and BINARY columns are now bound with the correct C/SQL types, and `SQL_ATTR_PARAMSET_SIZE` is reset after ingest.
@@ -38,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Floating Point: `REAL`, `FLOAT`, `DOUBLE`.
   - Fixed-Point Decimals: `DECIMAL`, `NUMERIC`, `DECFLOAT` with `DECIMAL128` Arrow binding and DDL generation.
   - Strings & Binaries: `CHAR`, `VARCHAR`, `LONG VARCHAR`, `BINARY`, `VARBINARY`.
-  - Graphic & Unicode: `GRAPHIC`, `VARGRAPHIC`, `WCHAR`, `WVARCHAR` with iconv UCS-2LE to UTF-8 transcoding.
+  - Graphic & Unicode: `GRAPHIC`, `VARGRAPHIC`, `WCHAR`, `WVARCHAR` with UTF-16LE to UTF-8 transcoding (originally via iconv, now simdutf).
   - Temporal: `DATE` (date32), `TIME` (time32 seconds), `TIMESTAMP` (timestamp microseconds with explicit UTC timezone).
   - Boolean: `BOOLEAN` mapped to `bool`.
 - **Large Object (LOB) Streaming**:

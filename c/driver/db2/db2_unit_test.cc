@@ -13,11 +13,14 @@
 // limitations under the License.
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
 #include "db2_constants.h"
 #include "db2_odbc.h"
+#include "db2_utf.h"
 #include "nanoarrow/nanoarrow.h"
 #include "type_mapping.h"
 
@@ -236,7 +239,7 @@ TEST_F( Db2TypeMappingTest, Clob )
 /*
  *  Wide-character / graphic types — fetched as SQL_C_WCHAR (UCS-2 LE),
  *  transcoded to UTF-8 in FetchBatch, and exposed as Arrow STRING.
- *  Updated in M13: WCHAR transcoding via iconv(UTF-8 ← UCS-2LE).
+ *  Updated in M13: WCHAR transcoding via simdutf (UTF-16LE to UTF-8).
  */
 
 TEST_F( Db2TypeMappingTest, WChar )
@@ -691,4 +694,139 @@ TEST_F( Db2BuildConnStrTest, EmptyUri )
         "", "SSL" );
 
     EXPECT_EQ( result, "SECURITY=SSL;" );
+}
+
+/*
+ *  Db2Utf16LeToUtf8 — UTF-16LE to UTF-8 transcoding for WCHAR / GRAPHIC
+ *  columns.  Replaces the previous iconv(UTF-8, UCS-2LE) path.
+ */
+
+static std::string Utf16ToUtf8Helper(
+    const std::u16string&  in,
+    bool&                  ok )
+{
+    std::vector<char>  buf;
+    size_t             out_bytes = 0;
+
+    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
+        in.data(), in.size(), buf, out_bytes );
+
+    ok = st.ok();
+
+    return( std::string( buf.data(), ok ? out_bytes : 0 ) );
+}
+
+TEST( Db2Utf16LeToUtf8Test, Ascii )
+{
+    bool  ok = false;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"Hello Db2", ok ), "Hello Db2" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, EmptyInput )
+{
+    bool  ok = false;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"", ok ), "" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, NullInputZeroLength )
+{
+    std::vector<char>  buf;
+    size_t             out_bytes = DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
+
+    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
+        nullptr, 0, buf, out_bytes );
+
+    EXPECT_TRUE( st.ok() );
+    EXPECT_EQ( out_bytes, static_cast<size_t>( 0 ) );
+}
+
+TEST( Db2Utf16LeToUtf8Test, TwoByteSequence )
+{
+    bool  ok = false;
+
+    /* U+00E9 (e acute) -> C3 A9 */
+    EXPECT_EQ( Utf16ToUtf8Helper( u"\u00E9", ok ), "\xC3\xA9" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, ThreeByteSequence )
+{
+    bool  ok = false;
+
+    /* U+20AC (euro sign) -> E2 82 AC */
+    EXPECT_EQ( Utf16ToUtf8Helper( u"\u20AC", ok ), "\xE2\x82\xAC" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, SurrogatePairBecomesFourBytes )
+{
+    bool  ok = false;
+
+    /* U+1F600 = D83D DE00 -> F0 9F 98 80 */
+    EXPECT_EQ( Utf16ToUtf8Helper( u"\xD83D\xDE00", ok ), "\xF0\x9F\x98\x80" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, MixedContent )
+{
+    bool  ok = false;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"A\u00E9\u20AC\xD83D\xDE00Z", ok ),
+               "A\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80Z" );
+    EXPECT_TRUE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, LoneHighSurrogateRejected )
+{
+    bool  ok = true;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"A\xD83DZ", ok ), "" );
+    EXPECT_FALSE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, LoneLowSurrogateRejected )
+{
+    bool  ok = true;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"\xDE00", ok ), "" );
+    EXPECT_FALSE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, TruncatedSurrogatePairRejected )
+{
+    bool  ok = true;
+
+    EXPECT_EQ( Utf16ToUtf8Helper( u"\xD83D", ok ), "" );
+    EXPECT_FALSE( ok );
+}
+
+TEST( Db2Utf16LeToUtf8Test, GrowsUndersizedOutputBuffer )
+{
+    std::u16string     in( 5000, u'\u20AC' );
+    std::vector<char>  buf( 4 );
+    size_t             out_bytes = 0;
+
+    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
+        in.data(), in.size(), buf, out_bytes );
+
+    EXPECT_TRUE( st.ok() );
+    EXPECT_EQ( out_bytes, in.size() * 3 );
+    EXPECT_GE( buf.size(), out_bytes );
+}
+
+TEST( Db2Utf16LeToUtf8Test, FullFetchBufferWorstCaseFits )
+{
+    std::u16string     in( DB2ADBC_WCHAR_FETCH_BUF_LEN / sizeof( char16_t ), u'\u20AC' );
+    std::vector<char>  buf( DB2ADBC_UTF8_BUF_LEN );
+    size_t             out_bytes = 0;
+
+    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
+        in.data(), in.size(), buf, out_bytes );
+
+    EXPECT_TRUE( st.ok() );
+    EXPECT_EQ( out_bytes, static_cast<size_t>( DB2ADBC_UTF8_BUF_LEN ) );
 }

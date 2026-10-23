@@ -118,7 +118,7 @@ private:
     /// Sized DB2ADBC_WCHAR_FETCH_BUF_LEN bytes; filled by FetchBatch.
     std::vector<SQLWCHAR>             wchar_buf_;
 
-    /// Scratch buffer for iconv UTF-8 output (DB2ADBC_UTF8_BUF_LEN bytes).
+    /// Scratch buffer for transcoded UTF-8 output (DB2ADBC_UTF8_BUF_LEN bytes).
     std::vector<char>                 utf8_buf_;
 
 };  // end class Db2ResultReader
