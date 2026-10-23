@@ -68,8 +68,7 @@ repos:
   - id: cmake-format
     args: [--in-place]
 
-# Not quite ready yet
-# - repo: https://github.com/adbc-drivers/dev
-#   rev: 50a208814d023facebce91d38212860a2d634ad3
-#   hooks:
-#   - id: rat
+- repo: https://github.com/adbc-drivers/dev
+  rev: 50a208814d023facebce91d38212860a2d634ad3
+  hooks:
+  - id: rat
