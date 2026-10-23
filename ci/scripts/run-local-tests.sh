@@ -48,13 +48,13 @@ eval "$cli_env"
 build_dir="${repo_root}/build/ci-test-${platform}-${arch}"
 
 if [[ "$mode" != unit ]]; then
-  export ADBC_DB2_TEST_URI="${ADBC_DB2_TEST_URI:-DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP}"
+  export ADBC_DB2_TEST_URI="${ADBC_DB2_TEST_URI:-DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP}"
   if [[ "${DB2_USE_SSL:-0}" =~ ^(1|true|yes)$ ]]; then
     if [[ ! -f "${DB2_SSL_CERT:-}" ]]; then
       printf 'DB2_USE_SSL requires DB2_SSL_CERT pointing to the server certificate\n' >&2
       exit 1
     fi
-    export ADBC_DB2_TEST_URI="DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=localhost;PORT=50001;PROTOCOL=TCPIP;SECURITY=SSL;SSLServerCertificate=${DB2_SSL_CERT}"
+    export ADBC_DB2_TEST_URI="DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50001;PROTOCOL=TCPIP;SECURITY=SSL;SSLServerCertificate=${DB2_SSL_CERT}"
   fi
 fi
 case "$mode" in

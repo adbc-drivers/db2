@@ -341,7 +341,7 @@ To run the integration and C++ validation suites on Linux:
 
 ```bash
 docker compose up --detach --wait db2-test
-export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP'
+export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP'
 ctest --test-dir build/cmake -L '^driver-db2-(integration|validation)$' --output-on-failure
 docker compose down --volumes
 ```

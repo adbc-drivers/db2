@@ -18,5 +18,6 @@ set -euo pipefail
 # Only CI owns the lifetime of its Compose service.
 if [[ "${RUNNER_OS:-}" == Linux && "${GITHUB_ACTIONS:-false}" == true ]]; then
   cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+  docker compose logs --no-color db2-test || true
   docker compose down --volumes
 fi
