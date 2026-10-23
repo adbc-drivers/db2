@@ -30,7 +30,8 @@ service-name = "db2-test"
 skip = true
 
 [validation.extra-dependencies]
-cmake = ">=3.18,<4"
+# Visual Studio 2026 support requires CMake 4.2.
+cmake = ">=4.2,<5"
 ninja = "*"
 
 [validation.extra-pypi-dependencies]

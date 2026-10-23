@@ -47,7 +47,7 @@ fi
 
 cmake=(cmake)
 if ! command -v cmake >/dev/null 2>&1; then
-  cmake=(pixi exec -s 'cmake<4' -s ninja cmake)
+  cmake=(pixi exec -s 'cmake>=4.2,<5' -s ninja cmake)
 fi
 extra_args=()
 if [[ "$tests" == ON ]]; then
