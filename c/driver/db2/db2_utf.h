@@ -41,15 +41,14 @@ namespace adbc::db2
  *           out_bytes — number of UTF-8 bytes written to out
  *  Return Values = ok Status on success; IO Status on invalid UTF-16
  **************************************************************************/
-inline adbc::driver::Status Db2Utf16LeToUtf8(
-    const char16_t*     in,
-    size_t              in_units,
-    std::vector<char>&  out,
-    size_t&             out_bytes )
+inline adbc::driver::Status Db2Utf16LeToUtf8( const char16_t* in,
+                                              size_t in_units,
+                                              std::vector<char>& out,
+                                              size_t& out_bytes )
 {
-    adbc::driver::Status  st;
-    simdutf::result       res;
-    size_t                need = in_units * DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
+    adbc::driver::Status st;
+    simdutf::result res;
+    size_t need = in_units * DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
 
     out_bytes = 0;
 
@@ -60,8 +59,7 @@ inline adbc::driver::Status Db2Utf16LeToUtf8(
 
     if( in_units > 0 )
     {
-        res = simdutf::convert_utf16le_to_utf8_with_errors(
-            in, in_units, out.data() );
+        res = simdutf::convert_utf16le_to_utf8_with_errors( in, in_units, out.data() );
 
         if( res.is_err() )
         {
@@ -73,9 +71,9 @@ inline adbc::driver::Status Db2Utf16LeToUtf8(
         }
     }
 
-    return( st );
+    return ( st );
 }
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_DB2_UTF_H
+#endif // ADBC_DRIVER_DB2_DB2_UTF_H

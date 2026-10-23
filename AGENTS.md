@@ -92,4 +92,3 @@ Key standards for C++ code in `c/driver/db2/`:
 - Test connection string env var: `ADBC_DB2_TEST_URI`
 - Integration tests require a running Db2 instance — start with `docker compose up --wait --detach db2-test`
 - CTest label for the Db2 driver: `driver-db2`
-

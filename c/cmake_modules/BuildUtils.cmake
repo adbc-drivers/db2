@@ -853,4 +853,3 @@ endmacro()
 macro(ARROW_CDR var rest)
   set(${var} ${ARGN})
 endmacro()
-

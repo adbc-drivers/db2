@@ -35,27 +35,25 @@
  *  =========================================================================
  */
 
-static const int s_month_days[13] = {
-    0,
-    DB2ADBC_DAYS_IN_MONTH_1,
-    DB2ADBC_DAYS_IN_MONTH_2,
-    DB2ADBC_DAYS_IN_MONTH_3,
-    DB2ADBC_DAYS_IN_MONTH_4,
-    DB2ADBC_DAYS_IN_MONTH_5,
-    DB2ADBC_DAYS_IN_MONTH_6,
-    DB2ADBC_DAYS_IN_MONTH_7,
-    DB2ADBC_DAYS_IN_MONTH_8,
-    DB2ADBC_DAYS_IN_MONTH_9,
-    DB2ADBC_DAYS_IN_MONTH_10,
-    DB2ADBC_DAYS_IN_MONTH_11,
-    DB2ADBC_DAYS_IN_MONTH_12
-};
+static const int s_month_days[13] = { 0,
+                                      DB2ADBC_DAYS_IN_MONTH_1,
+                                      DB2ADBC_DAYS_IN_MONTH_2,
+                                      DB2ADBC_DAYS_IN_MONTH_3,
+                                      DB2ADBC_DAYS_IN_MONTH_4,
+                                      DB2ADBC_DAYS_IN_MONTH_5,
+                                      DB2ADBC_DAYS_IN_MONTH_6,
+                                      DB2ADBC_DAYS_IN_MONTH_7,
+                                      DB2ADBC_DAYS_IN_MONTH_8,
+                                      DB2ADBC_DAYS_IN_MONTH_9,
+                                      DB2ADBC_DAYS_IN_MONTH_10,
+                                      DB2ADBC_DAYS_IN_MONTH_11,
+                                      DB2ADBC_DAYS_IN_MONTH_12 };
 
 static int32_t DateToEpochDays( int32_t y, int32_t m, int32_t d )
 {
-    int32_t  yr    = y - 1;
-    int32_t  days  = 365 * yr + yr / 4 - yr / 100 + yr / 400;
-    int32_t  leap  = ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
+    int32_t yr = y - 1;
+    int32_t days = 365 * yr + yr / 4 - yr / 100 + yr / 400;
+    int32_t leap = ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
 
     for( int32_t mi = 1; mi < m; mi++ )
     {
@@ -67,7 +65,7 @@ static int32_t DateToEpochDays( int32_t y, int32_t m, int32_t d )
     }
     days += d;
     days -= DB2ADBC_DAYS_BEFORE_EPOCH;
-    return( days );
+    return ( days );
 }
 
 /*
@@ -78,9 +76,8 @@ static int32_t DateToEpochDays( int32_t y, int32_t m, int32_t d )
 
 static int32_t TimeToSecondsOfDay( int32_t hour, int32_t minute, int32_t second )
 {
-    return( hour   * DB2ADBC_MINS_PER_HOUR * DB2ADBC_SECS_PER_MIN
-          + minute * DB2ADBC_SECS_PER_MIN
-          + second );
+    return ( hour * DB2ADBC_MINS_PER_HOUR * DB2ADBC_SECS_PER_MIN +
+             minute * DB2ADBC_SECS_PER_MIN + second );
 }
 
 /*
@@ -91,14 +88,18 @@ static int32_t TimeToSecondsOfDay( int32_t hour, int32_t minute, int32_t second 
  *  Returns: microseconds since Unix epoch 1970-01-01T00:00:00 UTC.
  */
 
-static int64_t TimestampToUsecs(
-    int32_t y, int32_t m,  int32_t d,
-    int32_t hour, int32_t minute, int32_t second, uint32_t fraction_ns )
+static int64_t TimestampToUsecs( int32_t y,
+                                 int32_t m,
+                                 int32_t d,
+                                 int32_t hour,
+                                 int32_t minute,
+                                 int32_t second,
+                                 uint32_t fraction_ns )
 {
-    int32_t  yr    = y - 1;
-    int64_t  days  = static_cast<int64_t>( 365 * yr + yr / 4 - yr / 100 + yr / 400 );
-    int32_t  leap  = ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
-    int64_t  usecs = 0;
+    int32_t yr = y - 1;
+    int64_t days = static_cast<int64_t>( 365 * yr + yr / 4 - yr / 100 + yr / 400 );
+    int32_t leap = ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
+    int64_t usecs = 0;
 
     for( int32_t mi = 1; mi < m; mi++ )
     {
@@ -111,28 +112,22 @@ static int64_t TimestampToUsecs(
     days += static_cast<int64_t>( d );
     days -= static_cast<int64_t>( DB2ADBC_DAYS_BEFORE_EPOCH );
 
-    usecs  = days
-             * static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY )
-             * static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR )
-             * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-             * DB2ADBC_USECS_PER_SEC;
+    usecs = days * static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY ) *
+            static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
+            static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) * DB2ADBC_USECS_PER_SEC;
 
-    usecs += static_cast<int64_t>( hour )
-             * static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR )
-             * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-             * DB2ADBC_USECS_PER_SEC;
+    usecs += static_cast<int64_t>( hour ) *
+             static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
+             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) * DB2ADBC_USECS_PER_SEC;
 
-    usecs += static_cast<int64_t>( minute )
-             * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-             * DB2ADBC_USECS_PER_SEC;
+    usecs += static_cast<int64_t>( minute ) *
+             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) * DB2ADBC_USECS_PER_SEC;
 
-    usecs += static_cast<int64_t>( second )
-             * DB2ADBC_USECS_PER_SEC;
+    usecs += static_cast<int64_t>( second ) * DB2ADBC_USECS_PER_SEC;
 
-    usecs += static_cast<int64_t>( fraction_ns )
-             / DB2ADBC_NSECS_PER_USEC;
+    usecs += static_cast<int64_t>( fraction_ns ) / DB2ADBC_NSECS_PER_USEC;
 
-    return( usecs );
+    return ( usecs );
 }
 
 /* =========================================================================
@@ -140,7 +135,9 @@ static int64_t TimestampToUsecs(
  * =========================================================================
  */
 
-class Db2TypeMappingTest : public ::testing::Test {};
+class Db2TypeMappingTest : public ::testing::Test
+{
+};
 
 /*
  *  Integer types.
@@ -149,19 +146,19 @@ class Db2TypeMappingTest : public ::testing::Test {};
 TEST_F( Db2TypeMappingTest, SmallInt )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_SMALLINT ), NANOARROW_TYPE_INT16 );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_SMALLINT ),     SQL_C_SHORT );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_SMALLINT ), SQL_C_SHORT );
 }
 
 TEST_F( Db2TypeMappingTest, Integer )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_INTEGER ), NANOARROW_TYPE_INT32 );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_INTEGER ),     SQL_C_LONG );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_INTEGER ), SQL_C_LONG );
 }
 
 TEST_F( Db2TypeMappingTest, BigInt )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_BIGINT ), NANOARROW_TYPE_INT64 );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BIGINT ),     SQL_C_SBIGINT );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BIGINT ), SQL_C_SBIGINT );
 }
 
 /*
@@ -171,19 +168,19 @@ TEST_F( Db2TypeMappingTest, BigInt )
 TEST_F( Db2TypeMappingTest, Real )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_REAL ), NANOARROW_TYPE_FLOAT );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_REAL ),     SQL_C_FLOAT );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_REAL ), SQL_C_FLOAT );
 }
 
 TEST_F( Db2TypeMappingTest, Float )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_FLOAT ), NANOARROW_TYPE_DOUBLE );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_FLOAT ),     SQL_C_DOUBLE );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_FLOAT ), SQL_C_DOUBLE );
 }
 
 TEST_F( Db2TypeMappingTest, Double )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_DOUBLE ), NANOARROW_TYPE_DOUBLE );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DOUBLE ),     SQL_C_DOUBLE );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DOUBLE ), SQL_C_DOUBLE );
 }
 
 /*
@@ -193,19 +190,19 @@ TEST_F( Db2TypeMappingTest, Double )
 TEST_F( Db2TypeMappingTest, Decimal )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_DECIMAL ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DECIMAL ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DECIMAL ), SQL_C_CHAR );
 }
 
 TEST_F( Db2TypeMappingTest, Numeric )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_NUMERIC ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_NUMERIC ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_NUMERIC ), SQL_C_CHAR );
 }
 
 TEST_F( Db2TypeMappingTest, DecFloat )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_DECFLOAT ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DECFLOAT ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DECFLOAT ), SQL_C_CHAR );
 }
 
 /*
@@ -215,25 +212,25 @@ TEST_F( Db2TypeMappingTest, DecFloat )
 TEST_F( Db2TypeMappingTest, Char )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_CHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_CHAR ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_CHAR ), SQL_C_CHAR );
 }
 
 TEST_F( Db2TypeMappingTest, VarChar )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_VARCHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARCHAR ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARCHAR ), SQL_C_CHAR );
 }
 
 TEST_F( Db2TypeMappingTest, LongVarChar )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_LONGVARCHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARCHAR ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARCHAR ), SQL_C_CHAR );
 }
 
 TEST_F( Db2TypeMappingTest, Clob )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_CLOB ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_CLOB ),     SQL_C_CHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_CLOB ), SQL_C_CHAR );
 }
 
 /*
@@ -245,43 +242,44 @@ TEST_F( Db2TypeMappingTest, Clob )
 TEST_F( Db2TypeMappingTest, WChar )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_WCHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WCHAR ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WCHAR ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, WVarChar )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_WVARCHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WVARCHAR ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WVARCHAR ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, WLongVarChar )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_WLONGVARCHAR ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WLONGVARCHAR ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_WLONGVARCHAR ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, DbClob )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_DBCLOB ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DBCLOB ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_DBCLOB ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, Graphic )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_GRAPHIC ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_GRAPHIC ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_GRAPHIC ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, VarGraphic )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_VARGRAPHIC ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARGRAPHIC ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARGRAPHIC ), SQL_C_WCHAR );
 }
 
 TEST_F( Db2TypeMappingTest, LongVarGraphic )
 {
-    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_LONGVARGRAPHIC ), NANOARROW_TYPE_STRING );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARGRAPHIC ),     SQL_C_WCHAR );
+    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_LONGVARGRAPHIC ),
+               NANOARROW_TYPE_STRING );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARGRAPHIC ), SQL_C_WCHAR );
 }
 
 /*
@@ -291,31 +289,32 @@ TEST_F( Db2TypeMappingTest, LongVarGraphic )
 TEST_F( Db2TypeMappingTest, Binary )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_BINARY ), NANOARROW_TYPE_BINARY );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BINARY ),     SQL_C_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BINARY ), SQL_C_BINARY );
 }
 
 TEST_F( Db2TypeMappingTest, VarBinary )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_VARBINARY ), NANOARROW_TYPE_BINARY );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARBINARY ),     SQL_C_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_VARBINARY ), SQL_C_BINARY );
 }
 
 TEST_F( Db2TypeMappingTest, LongVarBinary )
 {
-    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_LONGVARBINARY ), NANOARROW_TYPE_BINARY );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARBINARY ),     SQL_C_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_LONGVARBINARY ),
+               NANOARROW_TYPE_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_LONGVARBINARY ), SQL_C_BINARY );
 }
 
 TEST_F( Db2TypeMappingTest, Blob )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_BLOB ), NANOARROW_TYPE_BINARY );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BLOB ),     SQL_C_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BLOB ), SQL_C_BINARY );
 }
 
 TEST_F( Db2TypeMappingTest, Xml )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_XML ), NANOARROW_TYPE_BINARY );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_XML ),     SQL_C_BINARY );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_XML ), SQL_C_BINARY );
 }
 
 /*
@@ -325,19 +324,20 @@ TEST_F( Db2TypeMappingTest, Xml )
 TEST_F( Db2TypeMappingTest, TypeDate )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_TYPE_DATE ), NANOARROW_TYPE_DATE32 );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_DATE ),     SQL_C_TYPE_DATE );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_DATE ), SQL_C_TYPE_DATE );
 }
 
 TEST_F( Db2TypeMappingTest, TypeTime )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_TYPE_TIME ), NANOARROW_TYPE_TIME32 );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_TIME ),     SQL_C_TYPE_TIME );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_TIME ), SQL_C_TYPE_TIME );
 }
 
 TEST_F( Db2TypeMappingTest, TypeTimestamp )
 {
-    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_TYPE_TIMESTAMP ), NANOARROW_TYPE_TIMESTAMP );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_TIMESTAMP ),     SQL_C_TYPE_TIMESTAMP );
+    EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_TYPE_TIMESTAMP ),
+               NANOARROW_TYPE_TIMESTAMP );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_TYPE_TIMESTAMP ), SQL_C_TYPE_TIMESTAMP );
 }
 
 /*
@@ -347,7 +347,7 @@ TEST_F( Db2TypeMappingTest, TypeTimestamp )
 TEST_F( Db2TypeMappingTest, Boolean )
 {
     EXPECT_EQ( adbc::db2::SqlTypeToArrowType( SQL_BOOLEAN ), NANOARROW_TYPE_BOOL );
-    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BOOLEAN ),     SQL_C_BIT );
+    EXPECT_EQ( adbc::db2::SqlTypeToCType( SQL_BOOLEAN ), SQL_C_BIT );
 }
 
 /*
@@ -367,7 +367,9 @@ TEST_F( Db2TypeMappingTest, UnknownTypeCode )
  * =========================================================================
  */
 
-class Db2DateUtilTest : public ::testing::Test {};
+class Db2DateUtilTest : public ::testing::Test
+{
+};
 
 /*
  *  Unix epoch itself.  DATE32 of 1970-01-01 must be 0.
@@ -521,7 +523,7 @@ TEST_F( Db2DateUtilTest, TimestampOneDay )
 
 TEST_F( Db2DateUtilTest, TimestampKnownDatetime )
 {
-    int64_t  expected = 1705321845123456LL;
+    int64_t expected = 1705321845123456LL;
     EXPECT_EQ( TimestampToUsecs( 2024, 1, 15, 12, 30, 45, 123456000u ), expected );
 }
 
@@ -562,30 +564,27 @@ TEST_F( Db2DateUtilTest, TimestampBeforeEpoch )
  *  Db2Database instance.
  */
 
-static std::string BuildConnStrHelper(
-    const std::string& uri,
-    const std::string& ssl_security    = "",
-    const std::string& ssl_keystoredb  = "",
-    const std::string& ssl_keystash    = "",
-    const std::string& ssl_server_cert = "" )
+static std::string BuildConnStrHelper( const std::string& uri,
+                                       const std::string& ssl_security = "",
+                                       const std::string& ssl_keystoredb = "",
+                                       const std::string& ssl_keystash = "",
+                                       const std::string& ssl_server_cert = "" )
 {
-    std::string  conn = uri;
+    std::string conn = uri;
 
     if( !conn.empty() && conn.back() != ';' )
     {
         conn += ';';
     }
 
-    auto append_if_absent = [&conn](
-        const char*        keyword,
-        const std::string& val )
+    auto append_if_absent = [&conn]( const char* keyword, const std::string& val )
     {
         if( val.empty() )
         {
             return;
         }
 
-        std::string  token( keyword );
+        std::string token( keyword );
         token += '=';
 
         if( conn.find( token ) == std::string::npos )
@@ -596,15 +595,17 @@ static std::string BuildConnStrHelper(
         }
     };
 
-    append_if_absent( DB2ADBC_DSN_KW_SECURITY,    ssl_security    );
-    append_if_absent( DB2ADBC_DSN_KW_KEYSTOREDB,  ssl_keystoredb  );
-    append_if_absent( DB2ADBC_DSN_KW_KEYSTASH,    ssl_keystash    );
+    append_if_absent( DB2ADBC_DSN_KW_SECURITY, ssl_security );
+    append_if_absent( DB2ADBC_DSN_KW_KEYSTOREDB, ssl_keystoredb );
+    append_if_absent( DB2ADBC_DSN_KW_KEYSTASH, ssl_keystash );
     append_if_absent( DB2ADBC_DSN_KW_SERVER_CERT, ssl_server_cert );
 
-    return( conn );
+    return ( conn );
 }
 
-class Db2BuildConnStrTest : public ::testing::Test {};
+class Db2BuildConnStrTest : public ::testing::Test
+{
+};
 
 /*
  *  No SSL options set — result is the original URI unchanged (plus trailing
@@ -613,8 +614,7 @@ class Db2BuildConnStrTest : public ::testing::Test {};
 
 TEST_F( Db2BuildConnStrTest, NoSslOptions )
 {
-    std::string  result = BuildConnStrHelper(
-        "DATABASE=testdb;UID=user;PWD=pass" );
+    std::string result = BuildConnStrHelper( "DATABASE=testdb;UID=user;PWD=pass" );
 
     EXPECT_EQ( result, "DATABASE=testdb;UID=user;PWD=pass;" );
     EXPECT_EQ( result.find( "SECURITY=" ), std::string::npos );
@@ -626,8 +626,7 @@ TEST_F( Db2BuildConnStrTest, NoSslOptions )
 
 TEST_F( Db2BuildConnStrTest, TrailingSemicolon )
 {
-    std::string  result = BuildConnStrHelper(
-        "DATABASE=testdb;UID=user;PWD=pass;" );
+    std::string result = BuildConnStrHelper( "DATABASE=testdb;UID=user;PWD=pass;" );
 
     EXPECT_EQ( result, "DATABASE=testdb;UID=user;PWD=pass;" );
 }
@@ -638,8 +637,7 @@ TEST_F( Db2BuildConnStrTest, TrailingSemicolon )
 
 TEST_F( Db2BuildConnStrTest, SecurityAppended )
 {
-    std::string  result = BuildConnStrHelper(
-        "DATABASE=testdb;", "SSL" );
+    std::string result = BuildConnStrHelper( "DATABASE=testdb;", "SSL" );
 
     EXPECT_NE( result.find( "SECURITY=SSL;" ), std::string::npos );
     EXPECT_EQ( result.find( "SSLClientKeystoredb=" ), std::string::npos );
@@ -651,15 +649,13 @@ TEST_F( Db2BuildConnStrTest, SecurityAppended )
 
 TEST_F( Db2BuildConnStrTest, AllSslKeywords )
 {
-    std::string  result = BuildConnStrHelper(
-        "DATABASE=testdb;",
-        "SSL",
-        "/path/to/client.kdb",
-        "/path/to/client.sth",
-        "/path/to/server.arm" );
+    std::string result = BuildConnStrHelper( "DATABASE=testdb;",
+                                             "SSL",
+                                             "/path/to/client.kdb",
+                                             "/path/to/client.sth",
+                                             "/path/to/server.arm" );
 
-    EXPECT_NE( result.find( "SECURITY=SSL;" ),
-               std::string::npos );
+    EXPECT_NE( result.find( "SECURITY=SSL;" ), std::string::npos );
     EXPECT_NE( result.find( "SSLClientKeystoredb=/path/to/client.kdb;" ),
                std::string::npos );
     EXPECT_NE( result.find( "SSLClientKeystash=/path/to/client.sth;" ),
@@ -674,13 +670,12 @@ TEST_F( Db2BuildConnStrTest, AllSslKeywords )
 
 TEST_F( Db2BuildConnStrTest, NoDuplicateKey )
 {
-    std::string  result = BuildConnStrHelper(
-        "DATABASE=testdb;SECURITY=SSL;", "SSL" );
+    std::string result = BuildConnStrHelper( "DATABASE=testdb;SECURITY=SSL;", "SSL" );
 
-    size_t  first = result.find( "SECURITY=" );
-    size_t  second = result.find( "SECURITY=", first + 1 );
+    size_t first = result.find( "SECURITY=" );
+    size_t second = result.find( "SECURITY=", first + 1 );
 
-    EXPECT_NE( first,  std::string::npos );
+    EXPECT_NE( first, std::string::npos );
     EXPECT_EQ( second, std::string::npos );
 }
 
@@ -690,8 +685,7 @@ TEST_F( Db2BuildConnStrTest, NoDuplicateKey )
 
 TEST_F( Db2BuildConnStrTest, EmptyUri )
 {
-    std::string  result = BuildConnStrHelper(
-        "", "SSL" );
+    std::string result = BuildConnStrHelper( "", "SSL" );
 
     EXPECT_EQ( result, "SECURITY=SSL;" );
 }
@@ -701,24 +695,22 @@ TEST_F( Db2BuildConnStrTest, EmptyUri )
  *  columns.  Replaces the previous iconv(UTF-8, UCS-2LE) path.
  */
 
-static std::string Utf16ToUtf8Helper(
-    const std::u16string&  in,
-    bool&                  ok )
+static std::string Utf16ToUtf8Helper( const std::u16string& in, bool& ok )
 {
-    std::vector<char>  buf;
-    size_t             out_bytes = 0;
+    std::vector<char> buf;
+    size_t out_bytes = 0;
 
-    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
-        in.data(), in.size(), buf, out_bytes );
+    adbc::driver::Status st =
+        adbc::db2::Db2Utf16LeToUtf8( in.data(), in.size(), buf, out_bytes );
 
     ok = st.ok();
 
-    return( std::string( buf.data(), ok ? out_bytes : 0 ) );
+    return ( std::string( buf.data(), ok ? out_bytes : 0 ) );
 }
 
 TEST( Db2Utf16LeToUtf8Test, Ascii )
 {
-    bool  ok = false;
+    bool ok = false;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"Hello Db2", ok ), "Hello Db2" );
     EXPECT_TRUE( ok );
@@ -726,7 +718,7 @@ TEST( Db2Utf16LeToUtf8Test, Ascii )
 
 TEST( Db2Utf16LeToUtf8Test, EmptyInput )
 {
-    bool  ok = false;
+    bool ok = false;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"", ok ), "" );
     EXPECT_TRUE( ok );
@@ -734,11 +726,10 @@ TEST( Db2Utf16LeToUtf8Test, EmptyInput )
 
 TEST( Db2Utf16LeToUtf8Test, NullInputZeroLength )
 {
-    std::vector<char>  buf;
-    size_t             out_bytes = DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
+    std::vector<char> buf;
+    size_t out_bytes = DB2ADBC_UTF8_MAX_EXPANSION_FACTOR;
 
-    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
-        nullptr, 0, buf, out_bytes );
+    adbc::driver::Status st = adbc::db2::Db2Utf16LeToUtf8( nullptr, 0, buf, out_bytes );
 
     EXPECT_TRUE( st.ok() );
     EXPECT_EQ( out_bytes, static_cast<size_t>( 0 ) );
@@ -746,7 +737,7 @@ TEST( Db2Utf16LeToUtf8Test, NullInputZeroLength )
 
 TEST( Db2Utf16LeToUtf8Test, TwoByteSequence )
 {
-    bool  ok = false;
+    bool ok = false;
 
     /* U+00E9 (e acute) -> C3 A9 */
     EXPECT_EQ( Utf16ToUtf8Helper( u"\u00E9", ok ), "\xC3\xA9" );
@@ -755,7 +746,7 @@ TEST( Db2Utf16LeToUtf8Test, TwoByteSequence )
 
 TEST( Db2Utf16LeToUtf8Test, ThreeByteSequence )
 {
-    bool  ok = false;
+    bool ok = false;
 
     /* U+20AC (euro sign) -> E2 82 AC */
     EXPECT_EQ( Utf16ToUtf8Helper( u"\u20AC", ok ), "\xE2\x82\xAC" );
@@ -764,7 +755,7 @@ TEST( Db2Utf16LeToUtf8Test, ThreeByteSequence )
 
 TEST( Db2Utf16LeToUtf8Test, SurrogatePairBecomesFourBytes )
 {
-    bool  ok = false;
+    bool ok = false;
 
     /* U+1F600 = D83D DE00 -> F0 9F 98 80 */
     EXPECT_EQ( Utf16ToUtf8Helper( u"\xD83D\xDE00", ok ), "\xF0\x9F\x98\x80" );
@@ -773,7 +764,7 @@ TEST( Db2Utf16LeToUtf8Test, SurrogatePairBecomesFourBytes )
 
 TEST( Db2Utf16LeToUtf8Test, MixedContent )
 {
-    bool  ok = false;
+    bool ok = false;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"A\u00E9\u20AC\xD83D\xDE00Z", ok ),
                "A\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80Z" );
@@ -782,7 +773,7 @@ TEST( Db2Utf16LeToUtf8Test, MixedContent )
 
 TEST( Db2Utf16LeToUtf8Test, LoneHighSurrogateRejected )
 {
-    bool  ok = true;
+    bool ok = true;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"A\xD83DZ", ok ), "" );
     EXPECT_FALSE( ok );
@@ -790,7 +781,7 @@ TEST( Db2Utf16LeToUtf8Test, LoneHighSurrogateRejected )
 
 TEST( Db2Utf16LeToUtf8Test, LoneLowSurrogateRejected )
 {
-    bool  ok = true;
+    bool ok = true;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"\xDE00", ok ), "" );
     EXPECT_FALSE( ok );
@@ -798,7 +789,7 @@ TEST( Db2Utf16LeToUtf8Test, LoneLowSurrogateRejected )
 
 TEST( Db2Utf16LeToUtf8Test, TruncatedSurrogatePairRejected )
 {
-    bool  ok = true;
+    bool ok = true;
 
     EXPECT_EQ( Utf16ToUtf8Helper( u"\xD83D", ok ), "" );
     EXPECT_FALSE( ok );
@@ -806,12 +797,12 @@ TEST( Db2Utf16LeToUtf8Test, TruncatedSurrogatePairRejected )
 
 TEST( Db2Utf16LeToUtf8Test, GrowsUndersizedOutputBuffer )
 {
-    std::u16string     in( 5000, u'\u20AC' );
-    std::vector<char>  buf( 4 );
-    size_t             out_bytes = 0;
+    std::u16string in( 5000, u'\u20AC' );
+    std::vector<char> buf( 4 );
+    size_t out_bytes = 0;
 
-    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
-        in.data(), in.size(), buf, out_bytes );
+    adbc::driver::Status st =
+        adbc::db2::Db2Utf16LeToUtf8( in.data(), in.size(), buf, out_bytes );
 
     EXPECT_TRUE( st.ok() );
     EXPECT_EQ( out_bytes, in.size() * 3 );
@@ -820,12 +811,12 @@ TEST( Db2Utf16LeToUtf8Test, GrowsUndersizedOutputBuffer )
 
 TEST( Db2Utf16LeToUtf8Test, FullFetchBufferWorstCaseFits )
 {
-    std::u16string     in( DB2ADBC_WCHAR_FETCH_BUF_LEN / sizeof( char16_t ), u'\u20AC' );
-    std::vector<char>  buf( DB2ADBC_UTF8_BUF_LEN );
-    size_t             out_bytes = 0;
+    std::u16string in( DB2ADBC_WCHAR_FETCH_BUF_LEN / sizeof( char16_t ), u'\u20AC' );
+    std::vector<char> buf( DB2ADBC_UTF8_BUF_LEN );
+    size_t out_bytes = 0;
 
-    adbc::driver::Status  st = adbc::db2::Db2Utf16LeToUtf8(
-        in.data(), in.size(), buf, out_bytes );
+    adbc::driver::Status st =
+        adbc::db2::Db2Utf16LeToUtf8( in.data(), in.size(), buf, out_bytes );
 
     EXPECT_TRUE( st.ok() );
     EXPECT_EQ( out_bytes, static_cast<size_t>( DB2ADBC_UTF8_BUF_LEN ) );

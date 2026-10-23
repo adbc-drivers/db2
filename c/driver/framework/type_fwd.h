@@ -19,6 +19,7 @@
 
 #include "driver/framework/status.h"
 
-namespace adbc::driver {
-  struct GetObjectsHelper;
+namespace adbc::driver
+{
+struct GetObjectsHelper;
 }

@@ -46,6 +46,6 @@ SQLSMALLINT SqlTypeToCType( SQLSMALLINT sql_type );
 /// Returns a pointer to a static string literal — never NULL.
 const char* ArrowTypeToDdlType( ArrowType arrow_type );
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_TYPE_MAPPING_H
+#endif // ADBC_DRIVER_DB2_TYPE_MAPPING_H

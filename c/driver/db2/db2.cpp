@@ -22,12 +22,12 @@
 
 namespace adbc::db2
 {
-/*Take the generic Driver template from the framework, and stamp it with our three concrete classes.
- The result is a fully-specialised type called Db2Driver.
+/*Take the generic Driver template from the framework, and stamp it with our three
+ concrete classes. The result is a fully-specialised type called Db2Driver.
 */
 using Db2Driver = adbc::driver::Driver<Db2Database, Db2Connection, Db2Statement>;
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
 // ---- ADBC C entry points ------------------------------------------------
 //
@@ -47,9 +47,7 @@ using Db2Driver = adbc::driver::Driver<Db2Database, Db2Connection, Db2Statement>
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseNew(
-    struct AdbcDatabase* database,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseNew( struct AdbcDatabase* database, struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CNew<>( database, error );
 }
@@ -62,9 +60,7 @@ AdbcStatusCode AdbcDatabaseNew(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseInit(
-    struct AdbcDatabase* database,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseInit( struct AdbcDatabase* database, struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CDatabaseInit( database, error );
 }
@@ -77,9 +73,8 @@ AdbcStatusCode AdbcDatabaseInit(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseRelease(
-    struct AdbcDatabase* database,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseRelease( struct AdbcDatabase* database,
+                                    struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CRelease<>( database, error );
 }
@@ -94,11 +89,10 @@ AdbcStatusCode AdbcDatabaseRelease(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseSetOption(
-    struct AdbcDatabase* database,
-    const char* key,
-    const char* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseSetOption( struct AdbcDatabase* database,
+                                      const char* key,
+                                      const char* value,
+                                      struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOption<>( database, key, value, error );
 }
@@ -114,12 +108,11 @@ AdbcStatusCode AdbcDatabaseSetOption(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseGetOption(
-    struct AdbcDatabase* database,
-    const char* key,
-    char* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseGetOption( struct AdbcDatabase* database,
+                                      const char* key,
+                                      char* value,
+                                      size_t* length,
+                                      struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOption<>( database, key, value, length, error );
 }
@@ -134,11 +127,10 @@ AdbcStatusCode AdbcDatabaseGetOption(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseSetOptionInt(
-    struct AdbcDatabase* database,
-    const char* key,
-    int64_t value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseSetOptionInt( struct AdbcDatabase* database,
+                                         const char* key,
+                                         int64_t value,
+                                         struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionInt<>( database, key, value, error );
 }
@@ -153,11 +145,10 @@ AdbcStatusCode AdbcDatabaseSetOptionInt(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseSetOptionDouble(
-    struct AdbcDatabase* database,
-    const char* key,
-    double value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseSetOptionDouble( struct AdbcDatabase* database,
+                                            const char* key,
+                                            double value,
+                                            struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionDouble<>( database, key, value, error );
 }
@@ -173,12 +164,11 @@ AdbcStatusCode AdbcDatabaseSetOptionDouble(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseSetOptionBytes(
-    struct AdbcDatabase* database,
-    const char* key,
-    const uint8_t* value,
-    size_t length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseSetOptionBytes( struct AdbcDatabase* database,
+                                           const char* key,
+                                           const uint8_t* value,
+                                           size_t length,
+                                           struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionBytes<>( database, key, value, length, error );
 }
@@ -193,11 +183,10 @@ AdbcStatusCode AdbcDatabaseSetOptionBytes(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseGetOptionInt(
-    struct AdbcDatabase* database,
-    const char* key,
-    int64_t* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseGetOptionInt( struct AdbcDatabase* database,
+                                         const char* key,
+                                         int64_t* value,
+                                         struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionInt<>( database, key, value, error );
 }
@@ -212,11 +201,10 @@ AdbcStatusCode AdbcDatabaseGetOptionInt(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseGetOptionDouble(
-    struct AdbcDatabase* database,
-    const char* key,
-    double* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseGetOptionDouble( struct AdbcDatabase* database,
+                                            const char* key,
+                                            double* value,
+                                            struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionDouble<>( database, key, value, error );
 }
@@ -232,12 +220,11 @@ AdbcStatusCode AdbcDatabaseGetOptionDouble(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcDatabaseGetOptionBytes(
-    struct AdbcDatabase* database,
-    const char* key,
-    uint8_t* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcDatabaseGetOptionBytes( struct AdbcDatabase* database,
+                                           const char* key,
+                                           uint8_t* value,
+                                           size_t* length,
+                                           struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionBytes<>( database, key, value, length, error );
 }
@@ -252,9 +239,8 @@ AdbcStatusCode AdbcDatabaseGetOptionBytes(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionNew(
-    struct AdbcConnection* connection,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionNew( struct AdbcConnection* connection,
+                                  struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CNew<>( connection, error );
 }
@@ -268,10 +254,9 @@ AdbcStatusCode AdbcConnectionNew(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionInit(
-    struct AdbcConnection* connection,
-    struct AdbcDatabase* database,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionInit( struct AdbcConnection* connection,
+                                   struct AdbcDatabase* database,
+                                   struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionInit( connection, database, error );
 }
@@ -284,9 +269,8 @@ AdbcStatusCode AdbcConnectionInit(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionRelease(
-    struct AdbcConnection* connection,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionRelease( struct AdbcConnection* connection,
+                                      struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CRelease<>( connection, error );
 }
@@ -299,9 +283,8 @@ AdbcStatusCode AdbcConnectionRelease(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionCommit(
-    struct AdbcConnection* connection,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionCommit( struct AdbcConnection* connection,
+                                     struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionCommit( connection, error );
 }
@@ -314,9 +297,8 @@ AdbcStatusCode AdbcConnectionCommit(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionRollback(
-    struct AdbcConnection* connection,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionRollback( struct AdbcConnection* connection,
+                                       struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionRollback( connection, error );
 }
@@ -329,9 +311,8 @@ AdbcStatusCode AdbcConnectionRollback(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionCancel(
-    struct AdbcConnection* connection,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionCancel( struct AdbcConnection* connection,
+                                     struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionCancel( connection, error );
 }
@@ -346,11 +327,10 @@ AdbcStatusCode AdbcConnectionCancel(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionSetOption(
-    struct AdbcConnection* connection,
-    const char* key,
-    const char* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionSetOption( struct AdbcConnection* connection,
+                                        const char* key,
+                                        const char* value,
+                                        struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOption<>( connection, key, value, error );
 }
@@ -366,12 +346,11 @@ AdbcStatusCode AdbcConnectionSetOption(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetOption(
-    struct AdbcConnection* connection,
-    const char* key,
-    char* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetOption( struct AdbcConnection* connection,
+                                        const char* key,
+                                        char* value,
+                                        size_t* length,
+                                        struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOption<>( connection, key, value, length, error );
 }
@@ -386,11 +365,10 @@ AdbcStatusCode AdbcConnectionGetOption(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionSetOptionInt(
-    struct AdbcConnection* connection,
-    const char* key,
-    int64_t value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionSetOptionInt( struct AdbcConnection* connection,
+                                           const char* key,
+                                           int64_t value,
+                                           struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionInt<>( connection, key, value, error );
 }
@@ -405,11 +383,10 @@ AdbcStatusCode AdbcConnectionSetOptionInt(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionSetOptionDouble(
-    struct AdbcConnection* connection,
-    const char* key,
-    double value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionSetOptionDouble( struct AdbcConnection* connection,
+                                              const char* key,
+                                              double value,
+                                              struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionDouble<>( connection, key, value, error );
 }
@@ -425,14 +402,14 @@ AdbcStatusCode AdbcConnectionSetOptionDouble(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionSetOptionBytes(
-    struct AdbcConnection* connection,
-    const char* key,
-    const uint8_t* value,
-    size_t length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionSetOptionBytes( struct AdbcConnection* connection,
+                                             const char* key,
+                                             const uint8_t* value,
+                                             size_t length,
+                                             struct AdbcError* error )
 {
-    return adbc::db2::Db2Driver::CSetOptionBytes<>( connection, key, value, length, error );
+    return adbc::db2::Db2Driver::CSetOptionBytes<>(
+        connection, key, value, length, error );
 }
 
 /**************************************************************************
@@ -445,11 +422,10 @@ AdbcStatusCode AdbcConnectionSetOptionBytes(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetOptionInt(
-    struct AdbcConnection* connection,
-    const char* key,
-    int64_t* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetOptionInt( struct AdbcConnection* connection,
+                                           const char* key,
+                                           int64_t* value,
+                                           struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionInt<>( connection, key, value, error );
 }
@@ -464,11 +440,10 @@ AdbcStatusCode AdbcConnectionGetOptionInt(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetOptionDouble(
-    struct AdbcConnection* connection,
-    const char* key,
-    double* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetOptionDouble( struct AdbcConnection* connection,
+                                              const char* key,
+                                              double* value,
+                                              struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionDouble<>( connection, key, value, error );
 }
@@ -484,14 +459,14 @@ AdbcStatusCode AdbcConnectionGetOptionDouble(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetOptionBytes(
-    struct AdbcConnection* connection,
-    const char* key,
-    uint8_t* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetOptionBytes( struct AdbcConnection* connection,
+                                             const char* key,
+                                             uint8_t* value,
+                                             size_t* length,
+                                             struct AdbcError* error )
 {
-    return adbc::db2::Db2Driver::CGetOptionBytes<>( connection, key, value, length, error );
+    return adbc::db2::Db2Driver::CGetOptionBytes<>(
+        connection, key, value, length, error );
 }
 
 /**************************************************************************
@@ -505,15 +480,14 @@ AdbcStatusCode AdbcConnectionGetOptionBytes(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetInfo(
-    struct AdbcConnection* connection,
-    const uint32_t* info_codes,
-    size_t info_codes_length,
-    struct ArrowArrayStream* stream,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetInfo( struct AdbcConnection* connection,
+                                      const uint32_t* info_codes,
+                                      size_t info_codes_length,
+                                      struct ArrowArrayStream* stream,
+                                      struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionGetInfo(
-               connection, info_codes, info_codes_length, stream, error );
+        connection, info_codes, info_codes_length, stream, error );
 }
 
 /**************************************************************************
@@ -531,20 +505,25 @@ AdbcStatusCode AdbcConnectionGetInfo(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetObjects(
-    struct AdbcConnection* connection,
-    int depth,
-    const char* catalog,
-    const char* db_schema,
-    const char* table_name,
-    const char** table_types,
-    const char* column_name,
-    struct ArrowArrayStream* stream,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetObjects( struct AdbcConnection* connection,
+                                         int depth,
+                                         const char* catalog,
+                                         const char* db_schema,
+                                         const char* table_name,
+                                         const char** table_types,
+                                         const char* column_name,
+                                         struct ArrowArrayStream* stream,
+                                         struct AdbcError* error )
 {
-    return adbc::db2::Db2Driver::CConnectionGetObjects(
-               connection, depth, catalog, db_schema,
-               table_name, table_types, column_name, stream, error );
+    return adbc::db2::Db2Driver::CConnectionGetObjects( connection,
+                                                        depth,
+                                                        catalog,
+                                                        db_schema,
+                                                        table_name,
+                                                        table_types,
+                                                        column_name,
+                                                        stream,
+                                                        error );
 }
 
 /**************************************************************************
@@ -559,16 +538,15 @@ AdbcStatusCode AdbcConnectionGetObjects(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetTableSchema(
-    struct AdbcConnection* connection,
-    const char* catalog,
-    const char* db_schema,
-    const char* table_name,
-    struct ArrowSchema* schema,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetTableSchema( struct AdbcConnection* connection,
+                                             const char* catalog,
+                                             const char* db_schema,
+                                             const char* table_name,
+                                             struct ArrowSchema* schema,
+                                             struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionGetTableSchema(
-               connection, catalog, db_schema, table_name, schema, error );
+        connection, catalog, db_schema, table_name, schema, error );
 }
 
 /**************************************************************************
@@ -580,10 +558,9 @@ AdbcStatusCode AdbcConnectionGetTableSchema(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetTableTypes(
-    struct AdbcConnection* connection,
-    struct ArrowArrayStream* stream,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetTableTypes( struct AdbcConnection* connection,
+                                            struct ArrowArrayStream* stream,
+                                            struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionGetTableTypes( connection, stream, error );
 }
@@ -597,10 +574,9 @@ AdbcStatusCode AdbcConnectionGetTableTypes(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionGetStatisticNames(
-    struct AdbcConnection* connection,
-    struct ArrowArrayStream* out,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionGetStatisticNames( struct AdbcConnection* connection,
+                                                struct ArrowArrayStream* out,
+                                                struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionGetStatisticNames( connection, out, error );
 }
@@ -616,15 +592,14 @@ AdbcStatusCode AdbcConnectionGetStatisticNames(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcConnectionReadPartition(
-    struct AdbcConnection* connection,
-    const uint8_t* serialized_partition,
-    size_t serialized_length,
-    struct ArrowArrayStream* out,
-    struct AdbcError* error )
+AdbcStatusCode AdbcConnectionReadPartition( struct AdbcConnection* connection,
+                                            const uint8_t* serialized_partition,
+                                            size_t serialized_length,
+                                            struct ArrowArrayStream* out,
+                                            struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CConnectionReadPartition(
-               connection, serialized_partition, serialized_length, out, error );
+        connection, serialized_partition, serialized_length, out, error );
 }
 
 // ---- Statement ----------------------------------------------------------
@@ -638,10 +613,9 @@ AdbcStatusCode AdbcConnectionReadPartition(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementNew(
-    struct AdbcConnection* connection,
-    struct AdbcStatement* statement,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementNew( struct AdbcConnection* connection,
+                                 struct AdbcStatement* statement,
+                                 struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementNew( connection, statement, error );
 }
@@ -654,9 +628,8 @@ AdbcStatusCode AdbcStatementNew(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementRelease(
-    struct AdbcStatement* statement,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementRelease( struct AdbcStatement* statement,
+                                     struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CRelease<>( statement, error );
 }
@@ -669,9 +642,8 @@ AdbcStatusCode AdbcStatementRelease(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementPrepare(
-    struct AdbcStatement* statement,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementPrepare( struct AdbcStatement* statement,
+                                     struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementPrepare( statement, error );
 }
@@ -686,14 +658,13 @@ AdbcStatusCode AdbcStatementPrepare(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementExecuteQuery(
-    struct AdbcStatement* statement,
-    struct ArrowArrayStream* output,
-    int64_t* rows_affected,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementExecuteQuery( struct AdbcStatement* statement,
+                                          struct ArrowArrayStream* output,
+                                          int64_t* rows_affected,
+                                          struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementExecuteQuery(
-               statement, output, rows_affected, error );
+        statement, output, rows_affected, error );
 }
 
 /**************************************************************************
@@ -705,10 +676,9 @@ AdbcStatusCode AdbcStatementExecuteQuery(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementExecuteSchema(
-    struct AdbcStatement* statement,
-    struct ArrowSchema* schema,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementExecuteSchema( struct AdbcStatement* statement,
+                                           struct ArrowSchema* schema,
+                                           struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementExecuteSchema( statement, schema, error );
 }
@@ -724,15 +694,14 @@ AdbcStatusCode AdbcStatementExecuteSchema(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementExecutePartitions(
-    struct AdbcStatement* statement,
-    struct ArrowSchema* schema,
-    struct AdbcPartitions* partitions,
-    int64_t* rows_affected,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementExecutePartitions( struct AdbcStatement* statement,
+                                               struct ArrowSchema* schema,
+                                               struct AdbcPartitions* partitions,
+                                               int64_t* rows_affected,
+                                               struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementExecutePartitions(
-               statement, schema, partitions, rows_affected, error );
+        statement, schema, partitions, rows_affected, error );
 }
 
 /**************************************************************************
@@ -743,9 +712,8 @@ AdbcStatusCode AdbcStatementExecutePartitions(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementCancel(
-    struct AdbcStatement* statement,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementCancel( struct AdbcStatement* statement,
+                                    struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementCancel( statement, error );
 }
@@ -760,11 +728,10 @@ AdbcStatusCode AdbcStatementCancel(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementBind(
-    struct AdbcStatement* statement,
-    struct ArrowArray* values,
-    struct ArrowSchema* schema,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementBind( struct AdbcStatement* statement,
+                                  struct ArrowArray* values,
+                                  struct ArrowSchema* schema,
+                                  struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementBind( statement, values, schema, error );
 }
@@ -778,10 +745,9 @@ AdbcStatusCode AdbcStatementBind(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementBindStream(
-    struct AdbcStatement* statement,
-    struct ArrowArrayStream* stream,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementBindStream( struct AdbcStatement* statement,
+                                        struct ArrowArrayStream* stream,
+                                        struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementBindStream( statement, stream, error );
 }
@@ -795,10 +761,9 @@ AdbcStatusCode AdbcStatementBindStream(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementSetSqlQuery(
-    struct AdbcStatement* statement,
-    const char* query,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementSetSqlQuery( struct AdbcStatement* statement,
+                                         const char* query,
+                                         struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementSetSqlQuery( statement, query, error );
 }
@@ -812,10 +777,9 @@ AdbcStatusCode AdbcStatementSetSqlQuery(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementGetParameterSchema(
-    struct AdbcStatement* statement,
-    struct ArrowSchema* schema,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementGetParameterSchema( struct AdbcStatement* statement,
+                                                struct ArrowSchema* schema,
+                                                struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CStatementGetParameterSchema( statement, schema, error );
 }
@@ -830,11 +794,10 @@ AdbcStatusCode AdbcStatementGetParameterSchema(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementSetOption(
-    struct AdbcStatement* statement,
-    const char* key,
-    const char* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementSetOption( struct AdbcStatement* statement,
+                                       const char* key,
+                                       const char* value,
+                                       struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOption<>( statement, key, value, error );
 }
@@ -850,12 +813,11 @@ AdbcStatusCode AdbcStatementSetOption(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementGetOption(
-    struct AdbcStatement* statement,
-    const char* key,
-    char* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementGetOption( struct AdbcStatement* statement,
+                                       const char* key,
+                                       char* value,
+                                       size_t* length,
+                                       struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOption<>( statement, key, value, length, error );
 }
@@ -870,11 +832,10 @@ AdbcStatusCode AdbcStatementGetOption(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementSetOptionInt(
-    struct AdbcStatement* statement,
-    const char* key,
-    int64_t value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementSetOptionInt( struct AdbcStatement* statement,
+                                          const char* key,
+                                          int64_t value,
+                                          struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionInt<>( statement, key, value, error );
 }
@@ -889,11 +850,10 @@ AdbcStatusCode AdbcStatementSetOptionInt(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementSetOptionDouble(
-    struct AdbcStatement* statement,
-    const char* key,
-    double value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementSetOptionDouble( struct AdbcStatement* statement,
+                                             const char* key,
+                                             double value,
+                                             struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CSetOptionDouble<>( statement, key, value, error );
 }
@@ -909,14 +869,14 @@ AdbcStatusCode AdbcStatementSetOptionDouble(
  *  Output = error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementSetOptionBytes(
-    struct AdbcStatement* statement,
-    const char* key,
-    const uint8_t* value,
-    size_t length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementSetOptionBytes( struct AdbcStatement* statement,
+                                            const char* key,
+                                            const uint8_t* value,
+                                            size_t length,
+                                            struct AdbcError* error )
 {
-    return adbc::db2::Db2Driver::CSetOptionBytes<>( statement, key, value, length, error );
+    return adbc::db2::Db2Driver::CSetOptionBytes<>(
+        statement, key, value, length, error );
 }
 
 /**************************************************************************
@@ -929,11 +889,10 @@ AdbcStatusCode AdbcStatementSetOptionBytes(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementGetOptionInt(
-    struct AdbcStatement* statement,
-    const char* key,
-    int64_t* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementGetOptionInt( struct AdbcStatement* statement,
+                                          const char* key,
+                                          int64_t* value,
+                                          struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionInt<>( statement, key, value, error );
 }
@@ -948,11 +907,10 @@ AdbcStatusCode AdbcStatementGetOptionInt(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementGetOptionDouble(
-    struct AdbcStatement* statement,
-    const char* key,
-    double* value,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementGetOptionDouble( struct AdbcStatement* statement,
+                                             const char* key,
+                                             double* value,
+                                             struct AdbcError* error )
 {
     return adbc::db2::Db2Driver::CGetOptionDouble<>( statement, key, value, error );
 }
@@ -968,17 +926,17 @@ AdbcStatusCode AdbcStatementGetOptionDouble(
  *           error — optional error output struct
  *  Return Values = ADBC_STATUS_OK on success, error code otherwise
  **************************************************************************/
-AdbcStatusCode AdbcStatementGetOptionBytes(
-    struct AdbcStatement* statement,
-    const char* key,
-    uint8_t* value,
-    size_t* length,
-    struct AdbcError* error )
+AdbcStatusCode AdbcStatementGetOptionBytes( struct AdbcStatement* statement,
+                                            const char* key,
+                                            uint8_t* value,
+                                            size_t* length,
+                                            struct AdbcError* error )
 {
-    return adbc::db2::Db2Driver::CGetOptionBytes<>( statement, key, value, length, error );
+    return adbc::db2::Db2Driver::CGetOptionBytes<>(
+        statement, key, value, length, error );
 }
 
-#endif  /* ADBC_NO_COMMON_ENTRYPOINTS */
+#endif /* ADBC_NO_COMMON_ENTRYPOINTS */
 
 // ---- Driver registration ------------------------------------------------
 //
@@ -990,38 +948,36 @@ AdbcStatusCode AdbcStatementGetOptionBytes(
 extern "C"
 {
 
-/**************************************************************************
- *  Function Name = AdbcDriverInit
- *  Descriptive Name = Entry point for ADBC driver manager
- *  Function = Populates the ADBC driver function table for IBM Db2 driver.
- *  Input = version — ADBC version requested by driver manager
- *          raw_driver — pointer to AdbcDriver struct
- *  Output = error — optional error output struct
- *  Return Values = ADBC_STATUS_OK on success, error code otherwise
- **************************************************************************/
-[[maybe_unused]] ADBC_EXPORT AdbcStatusCode AdbcDriverInit(
-    int version,
-    void* raw_driver,
-    AdbcError* error )
-{
-    return adbc::db2::Db2Driver::Init( version, raw_driver, error );
-}
+    /**************************************************************************
+     *  Function Name = AdbcDriverInit
+     *  Descriptive Name = Entry point for ADBC driver manager
+     *  Function = Populates the ADBC driver function table for IBM Db2 driver.
+     *  Input = version — ADBC version requested by driver manager
+     *          raw_driver — pointer to AdbcDriver struct
+     *  Output = error — optional error output struct
+     *  Return Values = ADBC_STATUS_OK on success, error code otherwise
+     **************************************************************************/
+    [[maybe_unused]] ADBC_EXPORT AdbcStatusCode AdbcDriverInit( int version,
+                                                                void* raw_driver,
+                                                                AdbcError* error )
+    {
+        return adbc::db2::Db2Driver::Init( version, raw_driver, error );
+    }
 
-/**************************************************************************
- *  Function Name = AdbcDriverDb2Init
- *  Descriptive Name = Explicit entry point for Db2 ADBC driver
- *  Function = Populates the ADBC driver function table for IBM Db2 driver.
- *  Input = version — ADBC version requested by driver manager
- *          raw_driver — pointer to AdbcDriver struct
- *  Output = error — optional error output struct
- *  Return Values = ADBC_STATUS_OK on success, error code otherwise
- **************************************************************************/
-[[maybe_unused]] ADBC_EXPORT AdbcStatusCode AdbcDriverDb2Init(
-    int version,
-    void* raw_driver,
-    AdbcError* error )
-{
-    return adbc::db2::Db2Driver::Init( version, raw_driver, error );
-}
+    /**************************************************************************
+     *  Function Name = AdbcDriverDb2Init
+     *  Descriptive Name = Explicit entry point for Db2 ADBC driver
+     *  Function = Populates the ADBC driver function table for IBM Db2 driver.
+     *  Input = version — ADBC version requested by driver manager
+     *          raw_driver — pointer to AdbcDriver struct
+     *  Output = error — optional error output struct
+     *  Return Values = ADBC_STATUS_OK on success, error code otherwise
+     **************************************************************************/
+    [[maybe_unused]] ADBC_EXPORT AdbcStatusCode AdbcDriverDb2Init( int version,
+                                                                   void* raw_driver,
+                                                                   AdbcError* error )
+    {
+        return adbc::db2::Db2Driver::Init( version, raw_driver, error );
+    }
 
-}  // extern "C"
+} // extern "C"

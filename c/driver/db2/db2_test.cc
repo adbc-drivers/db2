@@ -37,7 +37,7 @@ using adbc::driver::MakeArrayStream;
  */
 struct ScopedError
 {
-    AdbcError  err;
+    AdbcError err;
 
     ScopedError()
     {
@@ -55,7 +55,7 @@ struct ScopedError
 
     const char* message() const
     {
-        return( err.message ? err.message : "(no message)" );
+        return ( err.message ? err.message : "(no message)" );
     }
 };
 
@@ -64,7 +64,7 @@ struct ScopedError
  */
 struct ScopedStream
 {
-    ArrowArrayStream  stream;
+    ArrowArrayStream stream;
 
     ScopedStream()
     {
@@ -85,7 +85,7 @@ struct ScopedStream
  */
 struct ScopedSchema
 {
-    ArrowSchema  schema;
+    ArrowSchema schema;
 
     ScopedSchema()
     {
@@ -106,7 +106,7 @@ struct ScopedSchema
  */
 struct ScopedArray
 {
-    ArrowArray  array;
+    ArrowArray array;
 
     ScopedArray()
     {
@@ -127,24 +127,24 @@ struct ScopedArray
  */
 static std::string GetTestUri()
 {
-    const char*  uri = std::getenv( "ADBC_DB2_TEST_URI" );
+    const char* uri = std::getenv( "ADBC_DB2_TEST_URI" );
     if( uri == nullptr )
     {
-        return( "" );
+        return ( "" );
     }
-    return( std::string( uri ) );
+    return ( std::string( uri ) );
 }
 
 /*
  *  Skip a test if ADBC_DB2_TEST_URI is not set.
  */
-#define SKIP_IF_NO_URI()                                              \
-    do                                                                \
-    {                                                                 \
-        if( GetTestUri().empty() )                                    \
-        {                                                             \
-            GTEST_SKIP() << "ADBC_DB2_TEST_URI not set — skipping";  \
-        }                                                             \
+#define SKIP_IF_NO_URI()                                                                 \
+    do                                                                                   \
+    {                                                                                    \
+        if( GetTestUri().empty() )                                                       \
+        {                                                                                \
+            GTEST_SKIP() << "ADBC_DB2_TEST_URI not set — skipping";                      \
+        }                                                                                \
     } while( 0 )
 
 /*
@@ -155,36 +155,29 @@ static std::string GetTestUri()
  */
 class Db2LiveFixture : public ::testing::Test
 {
-protected:
+  protected:
+    AdbcDatabase db_;
+    AdbcConnection conn_;
+    bool db_open_;
+    bool conn_open_;
 
-    AdbcDatabase    db_;
-    AdbcConnection  conn_;
-    bool            db_open_;
-    bool            conn_open_;
-
-    Db2LiveFixture() :
-        db_open_( false ),
-        conn_open_( false )
+    Db2LiveFixture() : db_open_( false ), conn_open_( false )
     {
-        std::memset( &db_,   0, sizeof( db_ ) );
+        std::memset( &db_, 0, sizeof( db_ ) );
         std::memset( &conn_, 0, sizeof( conn_ ) );
     }
 
     void SetUp() override
     {
-        ScopedError   err;
-        AdbcStatusCode  rc = ADBC_STATUS_OK;
+        ScopedError err;
+        AdbcStatusCode rc = ADBC_STATUS_OK;
 
         SKIP_IF_NO_URI();
 
         rc = AdbcDatabaseNew( &db_, &err.err );
         ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
-        rc = AdbcDatabaseSetOption(
-                 &db_,
-                 "uri",
-                 GetTestUri().c_str(),
-                 &err.err );
+        rc = AdbcDatabaseSetOption( &db_, "uri", GetTestUri().c_str(), &err.err );
         ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
         rc = AdbcDatabaseInit( &db_, &err.err );
@@ -203,7 +196,7 @@ protected:
 
     void TearDown() override
     {
-        ScopedError  err;
+        ScopedError err;
 
         if( conn_open_ )
         {
@@ -223,10 +216,10 @@ protected:
      */
     int64_t ExecUpdate( const char* sql )
     {
-        AdbcStatement  stmt;
-        ScopedError    err;
-        AdbcStatusCode rc        = ADBC_STATUS_OK;
-        int64_t        rows      = -2;
+        AdbcStatement stmt;
+        ScopedError err;
+        AdbcStatusCode rc = ADBC_STATUS_OK;
+        int64_t rows = -2;
 
         std::memset( &stmt, 0, sizeof( stmt ) );
 
@@ -234,7 +227,7 @@ protected:
         if( rc != ADBC_STATUS_OK )
         {
             ADD_FAILURE() << "AdbcStatementNew: " << err.message();
-            return( -2 );
+            return ( -2 );
         }
 
         rc = AdbcStatementSetSqlQuery( &stmt, sql, &err.err );
@@ -242,7 +235,7 @@ protected:
         {
             ADD_FAILURE() << "SetSqlQuery: " << err.message();
             AdbcStatementRelease( &stmt, nullptr );
-            return( -2 );
+            return ( -2 );
         }
 
         rc = AdbcStatementExecuteQuery( &stmt, nullptr, &rows, &err.err );
@@ -250,11 +243,11 @@ protected:
         {
             ADD_FAILURE() << "ExecuteQuery(DML): " << err.message();
             AdbcStatementRelease( &stmt, nullptr );
-            return( -2 );
+            return ( -2 );
         }
 
         AdbcStatementRelease( &stmt, nullptr );
-        return( rows );
+        return ( rows );
     }
 
     /*
@@ -263,10 +256,10 @@ protected:
      */
     void ExecUpdateIgnore( const char* sql )
     {
-        AdbcStatement  stmt;
-        ScopedError    err;
-        AdbcStatusCode rc   = ADBC_STATUS_OK;
-        int64_t        rows = 0;
+        AdbcStatement stmt;
+        ScopedError err;
+        AdbcStatusCode rc = ADBC_STATUS_OK;
+        int64_t rows = 0;
 
         std::memset( &stmt, 0, sizeof( stmt ) );
 
@@ -292,17 +285,21 @@ protected:
      */
     void EnsureSalesSourceTable()
     {
-        AdbcStatement  stmt;
-        ScopedStream   stream;
-        ScopedError    err;
-        int64_t        rows = 0;
+        AdbcStatement stmt;
+        ScopedStream stream;
+        ScopedError err;
+        int64_t rows = 0;
         std::memset( &stmt, 0, sizeof( stmt ) );
 
         if( AdbcStatementNew( &conn_, &stmt, &err.err ) == ADBC_STATUS_OK )
         {
-            if( AdbcStatementSetSqlQuery( &stmt, "SELECT ID FROM ARROW_ADBC.SALES_SOURCE FETCH FIRST 1 ROWS ONLY", &err.err ) == ADBC_STATUS_OK )
+            if( AdbcStatementSetSqlQuery(
+                    &stmt,
+                    "SELECT ID FROM ARROW_ADBC.SALES_SOURCE FETCH FIRST 1 ROWS ONLY",
+                    &err.err ) == ADBC_STATUS_OK )
             {
-                if( AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err ) == ADBC_STATUS_OK )
+                if( AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err ) ==
+                    ADBC_STATUS_OK )
                 {
                     AdbcStatementRelease( &stmt, nullptr );
                     return;
@@ -312,21 +309,23 @@ protected:
         }
 
         ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.SALES_SOURCE" );
-        ExecUpdate(
-            "CREATE TABLE ARROW_ADBC.SALES_SOURCE ("
-            "  ID INTEGER NOT NULL,"
-            "  CUSTOMER_NAME VARCHAR(100),"
-            "  AMOUNT DOUBLE,"
-            "  UPDATED_AT TIMESTAMP"
-            ")" );
+        ExecUpdate( "CREATE TABLE ARROW_ADBC.SALES_SOURCE ("
+                    "  ID INTEGER NOT NULL,"
+                    "  CUSTOMER_NAME VARCHAR(100),"
+                    "  AMOUNT DOUBLE,"
+                    "  UPDATED_AT TIMESTAMP"
+                    ")" );
 
         for( int i = 1; i <= 21; i++ )
         {
             char sql[256];
-            std::snprintf(
-                sql, sizeof( sql ),
-                "INSERT INTO ARROW_ADBC.SALES_SOURCE VALUES (%d, 'Customer_%d', %f, CURRENT TIMESTAMP)",
-                i, i, static_cast<double>( i * 10.5 ) );
+            std::snprintf( sql,
+                           sizeof( sql ),
+                           "INSERT INTO ARROW_ADBC.SALES_SOURCE VALUES (%d, "
+                           "'Customer_%d', %f, CURRENT TIMESTAMP)",
+                           i,
+                           i,
+                           static_cast<double>( i * 10.5 ) );
             ExecUpdate( sql );
         }
     }
@@ -342,12 +341,12 @@ TEST( Db2ConnectionTest, ConnectAndDisconnect )
 {
     SKIP_IF_NO_URI();
 
-    AdbcDatabase    db;
-    AdbcConnection  conn;
-    ScopedError     err;
-    AdbcStatusCode  rc = ADBC_STATUS_OK;
+    AdbcDatabase db;
+    AdbcConnection conn;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
 
-    std::memset( &db,   0, sizeof( db ) );
+    std::memset( &db, 0, sizeof( db ) );
     std::memset( &conn, 0, sizeof( conn ) );
 
     rc = AdbcDatabaseNew( &db, &err.err );
@@ -374,14 +373,11 @@ TEST( Db2ConnectionTest, ConnectAndDisconnect )
 
 TEST_F( Db2LiveFixture, CommitSucceeds )
 {
-    ScopedError    err;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
     rc = AdbcConnectionSetOption(
-             &conn_,
-             ADBC_CONNECTION_OPTION_AUTOCOMMIT,
-             ADBC_OPTION_VALUE_DISABLED,
-             &err.err );
+        &conn_, ADBC_CONNECTION_OPTION_AUTOCOMMIT, ADBC_OPTION_VALUE_DISABLED, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcConnectionCommit( &conn_, &err.err );
@@ -390,14 +386,11 @@ TEST_F( Db2LiveFixture, CommitSucceeds )
 
 TEST_F( Db2LiveFixture, RollbackSucceeds )
 {
-    ScopedError    err;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
     rc = AdbcConnectionSetOption(
-             &conn_,
-             ADBC_CONNECTION_OPTION_AUTOCOMMIT,
-             ADBC_OPTION_VALUE_DISABLED,
-             &err.err );
+        &conn_, ADBC_CONNECTION_OPTION_AUTOCOMMIT, ADBC_OPTION_VALUE_DISABLED, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcConnectionRollback( &conn_, &err.err );
@@ -412,47 +405,45 @@ TEST_F( Db2LiveFixture, RollbackSucceeds )
 
 TEST_F( Db2LiveFixture, GetInfoAllCodes )
 {
-    ScopedStream   stream;
-    ScopedError    err;
+    ScopedStream stream;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
-/*
- *  Request all 8 known info codes explicitly.
- *  The ADBC spec allows nullptr/0 to mean "all", but the framework builds a
- *  std::vector from the pointer range — passing nullptr is undefined behaviour.
- *  Explicit codes are always safe and test the same code path.
- */
+    /*
+     *  Request all 8 known info codes explicitly.
+     *  The ADBC spec allows nullptr/0 to mean "all", but the framework builds a
+     *  std::vector from the pointer range — passing nullptr is undefined behaviour.
+     *  Explicit codes are always safe and test the same code path.
+     */
 
-    static const uint32_t  k_codes[] = {
-        ADBC_INFO_VENDOR_NAME,
-        ADBC_INFO_VENDOR_VERSION,
-        ADBC_INFO_VENDOR_ARROW_VERSION,
-        ADBC_INFO_VENDOR_SQL,
-        ADBC_INFO_DRIVER_NAME,
-        ADBC_INFO_DRIVER_VERSION,
-        ADBC_INFO_DRIVER_ARROW_VERSION,
-        ADBC_INFO_DRIVER_ADBC_VERSION
-    };
-    static const size_t  k_n_codes = sizeof( k_codes ) / sizeof( k_codes[0] );
+    static const uint32_t k_codes[] = { ADBC_INFO_VENDOR_NAME,
+                                        ADBC_INFO_VENDOR_VERSION,
+                                        ADBC_INFO_VENDOR_ARROW_VERSION,
+                                        ADBC_INFO_VENDOR_SQL,
+                                        ADBC_INFO_DRIVER_NAME,
+                                        ADBC_INFO_DRIVER_VERSION,
+                                        ADBC_INFO_DRIVER_ARROW_VERSION,
+                                        ADBC_INFO_DRIVER_ADBC_VERSION };
+    static const size_t k_n_codes = sizeof( k_codes ) / sizeof( k_codes[0] );
 
     rc = AdbcConnectionGetInfo( &conn_, k_codes, k_n_codes, &stream.stream, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
     ASSERT_NE( stream.stream.release, nullptr );
 
-/*
- *  Drain the stream and count entries — expect exactly 8 info values.
- */
+    /*
+     *  Drain the stream and count entries — expect exactly 8 info values.
+     */
 
-    ScopedSchema  schema;
-    int           na_rc      = 0;
-    int           info_count = 0;
+    ScopedSchema schema;
+    int na_rc = 0;
+    int info_count = 0;
 
     na_rc = stream.stream.get_schema( &stream.stream, &schema.schema );
     ASSERT_EQ( na_rc, 0 );
 
     while( true )
     {
-        ScopedArray  batch;
+        ScopedArray batch;
         na_rc = stream.stream.get_next( &stream.stream, &batch.array );
         ASSERT_EQ( na_rc, 0 );
         if( batch.array.release == nullptr )
@@ -473,11 +464,11 @@ TEST_F( Db2LiveFixture, GetInfoAllCodes )
 
 TEST_F( Db2LiveFixture, SelectSalesSource )
 {
-    AdbcStatement  stmt;
-    ScopedStream   stream;
-    ScopedError    err;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    AdbcStatement stmt;
+    ScopedStream stream;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
@@ -485,34 +476,32 @@ TEST_F( Db2LiveFixture, SelectSalesSource )
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetSqlQuery(
-             &stmt,
-             "SELECT * FROM ARROW_ADBC.SALES_SOURCE",
-             &err.err );
+        &stmt, "SELECT * FROM ARROW_ADBC.SALES_SOURCE", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
     ASSERT_NE( stream.stream.release, nullptr );
 
-/*
- *  Read schema — must have 4 columns.
- */
+    /*
+     *  Read schema — must have 4 columns.
+     */
 
-    ScopedSchema  schema;
-    int           na_rc = 0;
+    ScopedSchema schema;
+    int na_rc = 0;
 
     na_rc = stream.stream.get_schema( &stream.stream, &schema.schema );
     ASSERT_EQ( na_rc, 0 );
     EXPECT_EQ( schema.schema.n_children, 4 );
 
-/*
- *  Drain all batches and count rows.
- */
+    /*
+     *  Drain all batches and count rows.
+     */
 
-    int64_t  total_rows = 0;
+    int64_t total_rows = 0;
     while( true )
     {
-        ScopedArray  batch;
+        ScopedArray batch;
         na_rc = stream.stream.get_next( &stream.stream, &batch.array );
         ASSERT_EQ( na_rc, 0 );
         if( batch.array.release == nullptr )
@@ -529,44 +518,41 @@ TEST_F( Db2LiveFixture, SelectSalesSource )
 
 TEST_F( Db2LiveFixture, InsertUpdateDeleteRowCount )
 {
-    ScopedError  err;
-    int64_t      rows = 0;
+    ScopedError err;
+    int64_t rows = 0;
 
-/*
- *  Create a temporary test table.
- */
+    /*
+     *  Create a temporary test table.
+     */
 
-    ExecUpdate(
-        "CREATE TABLE ARROW_ADBC.ADBC_TEST_TMP "
-        "( ID INTEGER, NAME VARCHAR(64) )" );
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_TEST_TMP "
+                "( ID INTEGER, NAME VARCHAR(64) )" );
 
-/*
- *  INSERT one row — expect 1 affected.
- */
+    /*
+     *  INSERT one row — expect 1 affected.
+     */
 
-    rows = ExecUpdate(
-        "INSERT INTO ARROW_ADBC.ADBC_TEST_TMP VALUES ( 1, 'test' )" );
+    rows = ExecUpdate( "INSERT INTO ARROW_ADBC.ADBC_TEST_TMP VALUES ( 1, 'test' )" );
     EXPECT_EQ( rows, 1 );
 
-/*
- *  UPDATE the row — expect 1 affected.
- */
+    /*
+     *  UPDATE the row — expect 1 affected.
+     */
 
-    rows = ExecUpdate(
-        "UPDATE ARROW_ADBC.ADBC_TEST_TMP SET NAME = 'updated' WHERE ID = 1" );
+    rows =
+        ExecUpdate( "UPDATE ARROW_ADBC.ADBC_TEST_TMP SET NAME = 'updated' WHERE ID = 1" );
     EXPECT_EQ( rows, 1 );
 
-/*
- *  DELETE the row — expect 1 affected.
- */
+    /*
+     *  DELETE the row — expect 1 affected.
+     */
 
-    rows = ExecUpdate(
-        "DELETE FROM ARROW_ADBC.ADBC_TEST_TMP WHERE ID = 1" );
+    rows = ExecUpdate( "DELETE FROM ARROW_ADBC.ADBC_TEST_TMP WHERE ID = 1" );
     EXPECT_EQ( rows, 1 );
 
-/*
- *  Drop the table — cleanup.
- */
+    /*
+     *  Drop the table — cleanup.
+     */
 
     ExecUpdate( "DROP TABLE ARROW_ADBC.ADBC_TEST_TMP" );
 }
@@ -579,33 +565,32 @@ TEST_F( Db2LiveFixture, InsertUpdateDeleteRowCount )
 
 TEST_F( Db2LiveFixture, BindParamInsertString )
 {
-    ScopedError    err;
-    AdbcStatement  stmt;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    ScopedError err;
+    AdbcStatement stmt;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
-/*
- *  Create a fresh test table.
- */
+    /*
+     *  Create a fresh test table.
+     */
 
-    ExecUpdate(
-        "CREATE TABLE ARROW_ADBC.ADBC_BIND_TMP "
-        "( ID INTEGER, NAME VARCHAR(64) )" );
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_BIND_TMP "
+                "( ID INTEGER, NAME VARCHAR(64) )" );
 
-/*
- *  Build a 2-row Arrow array to bind as parameters.
- *  Schema: struct< p1: int32, p2: string >
- */
+    /*
+     *  Build a 2-row Arrow array to bind as parameters.
+     *  Schema: struct< p1: int32, p2: string >
+     */
 
-    ArrowSchema  param_schema;
-    ArrowArray   param_array;
-    ArrowError   na_err;
-    int          na_rc = 0;
+    ArrowSchema param_schema;
+    ArrowArray param_array;
+    ArrowError na_err;
+    int na_rc = 0;
 
     std::memset( &param_schema, 0, sizeof( param_schema ) );
-    std::memset( &param_array,  0, sizeof( param_array ) );
+    std::memset( &param_array, 0, sizeof( param_array ) );
 
     ArrowSchemaInit( &param_schema );
     na_rc = ArrowSchemaSetTypeStruct( &param_schema, 2 );
@@ -624,18 +609,14 @@ TEST_F( Db2LiveFixture, BindParamInsertString )
 
     na_rc = ArrowArrayAppendInt( param_array.children[0], 10 );
     ASSERT_EQ( na_rc, 0 );
-    na_rc = ArrowArrayAppendString(
-                param_array.children[1],
-                ArrowCharView( "Alice" ) );
+    na_rc = ArrowArrayAppendString( param_array.children[1], ArrowCharView( "Alice" ) );
     ASSERT_EQ( na_rc, 0 );
     na_rc = ArrowArrayFinishElement( &param_array );
     ASSERT_EQ( na_rc, 0 );
 
     na_rc = ArrowArrayAppendInt( param_array.children[0], 20 );
     ASSERT_EQ( na_rc, 0 );
-    na_rc = ArrowArrayAppendString(
-                param_array.children[1],
-                ArrowCharView( "Bob" ) );
+    na_rc = ArrowArrayAppendString( param_array.children[1], ArrowCharView( "Bob" ) );
     ASSERT_EQ( na_rc, 0 );
     na_rc = ArrowArrayFinishElement( &param_array );
     ASSERT_EQ( na_rc, 0 );
@@ -643,17 +624,15 @@ TEST_F( Db2LiveFixture, BindParamInsertString )
     na_rc = ArrowArrayFinishBuildingDefault( &param_array, &na_err );
     ASSERT_EQ( na_rc, 0 );
 
-/*
- *  Bind and execute the parameterised INSERT.
- */
+    /*
+     *  Bind and execute the parameterised INSERT.
+     */
 
     rc = AdbcStatementNew( &conn_, &stmt, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetSqlQuery(
-             &stmt,
-             "INSERT INTO ARROW_ADBC.ADBC_BIND_TMP VALUES ( ?, ? )",
-             &err.err );
+        &stmt, "INSERT INTO ARROW_ADBC.ADBC_BIND_TMP VALUES ( ?, ? )", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementBind( &stmt, &param_array, &param_schema, &err.err );
@@ -662,53 +641,50 @@ TEST_F( Db2LiveFixture, BindParamInsertString )
     rc = AdbcStatementExecuteQuery( &stmt, nullptr, &rows, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
-/*
- *  2 rows bound → 2 INSERT executions → 2 affected rows total.
- */
+    /*
+     *  2 rows bound → 2 INSERT executions → 2 affected rows total.
+     */
 
     EXPECT_EQ( rows, 2 );
 
     AdbcStatementRelease( &stmt, nullptr );
 
-/*
- *  Verify the rows are actually in the table.
- */
+    /*
+     *  Verify the rows are actually in the table.
+     */
 
-    AdbcStatement  sel_stmt;
-    ScopedStream   sel_stream;
-    int64_t        sel_rows = 0;
+    AdbcStatement sel_stmt;
+    ScopedStream sel_stream;
+    int64_t sel_rows = 0;
 
     std::memset( &sel_stmt, 0, sizeof( sel_stmt ) );
 
     rc = AdbcStatementNew( &conn_, &sel_stmt, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK );
     rc = AdbcStatementSetSqlQuery(
-             &sel_stmt,
-             "SELECT COUNT(*) FROM ARROW_ADBC.ADBC_BIND_TMP",
-             &err.err );
+        &sel_stmt, "SELECT COUNT(*) FROM ARROW_ADBC.ADBC_BIND_TMP", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK );
-    rc = AdbcStatementExecuteQuery(
-             &sel_stmt, &sel_stream.stream, &sel_rows, &err.err );
+    rc = AdbcStatementExecuteQuery( &sel_stmt, &sel_stream.stream, &sel_rows, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
-    ScopedSchema  sel_schema;
+    ScopedSchema sel_schema;
     sel_stream.stream.get_schema( &sel_stream.stream, &sel_schema.schema );
-    ScopedArray  sel_batch;
+    ScopedArray sel_batch;
     sel_stream.stream.get_next( &sel_stream.stream, &sel_batch.array );
     ASSERT_NE( sel_batch.array.release, nullptr );
 
-    ArrowArrayView  view;
+    ArrowArrayView view;
     ArrowArrayViewInitFromSchema( &view, &sel_schema.schema, nullptr );
     ArrowArrayViewSetArray( &view, &sel_batch.array, nullptr );
-    int64_t  count = ArrowArrayViewGetIntUnsafe( view.children[0], 0 );
+    int64_t count = ArrowArrayViewGetIntUnsafe( view.children[0], 0 );
     ArrowArrayViewReset( &view );
     EXPECT_EQ( count, 2 );
 
     AdbcStatementRelease( &sel_stmt, nullptr );
 
-/*
- *  Cleanup.
- */
+    /*
+     *  Cleanup.
+     */
 
     ExecUpdate( "DROP TABLE ARROW_ADBC.ADBC_BIND_TMP" );
 }
@@ -721,33 +697,32 @@ TEST_F( Db2LiveFixture, BindParamInsertString )
 
 TEST_F( Db2LiveFixture, GetObjectsReturnsSchema )
 {
-    ScopedStream   stream;
-    ScopedError    err;
+    ScopedStream stream;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
-    rc = AdbcConnectionGetObjects(
-             &conn_,
-             ADBC_OBJECT_DEPTH_TABLES,
-             nullptr,
-             "ARROW_ADBC",
-             nullptr,
-             nullptr,
-             0,
-             &stream.stream,
-             &err.err );
+    rc = AdbcConnectionGetObjects( &conn_,
+                                   ADBC_OBJECT_DEPTH_TABLES,
+                                   nullptr,
+                                   "ARROW_ADBC",
+                                   nullptr,
+                                   nullptr,
+                                   0,
+                                   &stream.stream,
+                                   &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
     ASSERT_NE( stream.stream.release, nullptr );
 
-    ScopedSchema  schema;
-    int           na_rc      = 0;
-    int64_t       row_count  = 0;
+    ScopedSchema schema;
+    int na_rc = 0;
+    int64_t row_count = 0;
 
     na_rc = stream.stream.get_schema( &stream.stream, &schema.schema );
     ASSERT_EQ( na_rc, 0 );
 
     while( true )
     {
-        ScopedArray  batch;
+        ScopedArray batch;
         na_rc = stream.stream.get_next( &stream.stream, &batch.array );
         ASSERT_EQ( na_rc, 0 );
         if( batch.array.release == nullptr )
@@ -757,9 +732,9 @@ TEST_F( Db2LiveFixture, GetObjectsReturnsSchema )
         row_count += batch.array.length;
     }
 
-/*
- *  At least one catalog row must be returned for the ARROW_ADBC schema filter.
- */
+    /*
+     *  At least one catalog row must be returned for the ARROW_ADBC schema filter.
+     */
 
     EXPECT_GE( row_count, 1 );
 }
@@ -772,29 +747,24 @@ TEST_F( Db2LiveFixture, GetObjectsReturnsSchema )
 
 TEST_F( Db2LiveFixture, GetTableSchemaForSalesSource )
 {
-    ScopedSchema   schema;
-    ScopedError    err;
+    ScopedSchema schema;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
     rc = AdbcConnectionGetTableSchema(
-             &conn_,
-             nullptr,
-             "ARROW_ADBC",
-             "SALES_SOURCE",
-             &schema.schema,
-             &err.err );
+        &conn_, nullptr, "ARROW_ADBC", "SALES_SOURCE", &schema.schema, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
     ASSERT_NE( schema.schema.release, nullptr );
 
-/*
- *  SALES_SOURCE has 4 columns: ID, CUSTOMER_NAME, AMOUNT, UPDATED_AT.
- */
+    /*
+     *  SALES_SOURCE has 4 columns: ID, CUSTOMER_NAME, AMOUNT, UPDATED_AT.
+     */
 
     EXPECT_EQ( schema.schema.n_children, 4 );
 
-/*
- *  Verify column names.
- */
+    /*
+     *  Verify column names.
+     */
 
     ASSERT_NE( schema.schema.children[0]->name, nullptr );
     EXPECT_STREQ( schema.schema.children[0]->name, "ID" );
@@ -808,17 +778,12 @@ TEST_F( Db2LiveFixture, GetTableSchemaForSalesSource )
 
 TEST_F( Db2LiveFixture, GetTableSchemaUnknownTableFails )
 {
-    ScopedSchema   schema;
-    ScopedError    err;
+    ScopedSchema schema;
+    ScopedError err;
     AdbcStatusCode rc = ADBC_STATUS_OK;
 
     rc = AdbcConnectionGetTableSchema(
-             &conn_,
-             nullptr,
-             "ARROW_ADBC",
-             "NO_SUCH_TABLE_XYZ",
-             &schema.schema,
-             &err.err );
+        &conn_, nullptr, "ARROW_ADBC", "NO_SUCH_TABLE_XYZ", &schema.schema, &err.err );
 
     EXPECT_NE( rc, ADBC_STATUS_OK );
 }
@@ -835,18 +800,17 @@ TEST_F( Db2LiveFixture, GetTableSchemaUnknownTableFails )
  *
  *  Caller is responsible for releasing *out_stream when done.
  */
-static void BuildIngestStream(
-    const std::vector<int32_t>& ids,
-    const std::vector<std::string>& names,
-    ArrowArrayStream* out_stream )
+static void BuildIngestStream( const std::vector<int32_t>& ids,
+                               const std::vector<std::string>& names,
+                               ArrowArrayStream* out_stream )
 {
-    ArrowSchema  schema;
-    ArrowArray   array;
-    ArrowError   ae;
-    int          na_rc = 0;
+    ArrowSchema schema;
+    ArrowArray array;
+    ArrowError ae;
+    int na_rc = 0;
 
     std::memset( &schema, 0, sizeof( schema ) );
-    std::memset( &array,  0, sizeof( array ) );
+    std::memset( &array, 0, sizeof( array ) );
 
     ArrowSchemaInit( &schema );
     na_rc = ArrowSchemaSetTypeStruct( &schema, 2 );
@@ -867,11 +831,10 @@ static void BuildIngestStream(
 
     for( size_t i = 0; i < ids.size(); i++ )
     {
-        na_rc = ArrowArrayAppendInt( array.children[0],
-                    static_cast<int64_t>( ids[i] ) );
+        na_rc = ArrowArrayAppendInt( array.children[0], static_cast<int64_t>( ids[i] ) );
         ASSERT_EQ( na_rc, 0 );
         na_rc = ArrowArrayAppendString( array.children[1],
-                    ArrowCharView( names[i].c_str() ) );
+                                        ArrowCharView( names[i].c_str() ) );
         ASSERT_EQ( na_rc, 0 );
         na_rc = ArrowArrayFinishElement( &array );
         ASSERT_EQ( na_rc, 0 );
@@ -887,18 +850,16 @@ static void BuildIngestStream(
  *  Helper: count rows in a table via SELECT COUNT(*).
  *  Returns -1 on any ADBC/nanoarrow error.
  */
-static int64_t CountRows(
-    AdbcConnection* conn,
-    const char* table )
+static int64_t CountRows( AdbcConnection* conn, const char* table )
 {
-    AdbcStatement  stmt;
-    ScopedStream   stream;
-    ScopedError    err;
-    AdbcStatusCode rc      = ADBC_STATUS_OK;
-    int64_t        rows    = 0;
-    int64_t        count   = -1;
-    char           sql[256] = {0};
-    int            na_rc   = 0;
+    AdbcStatement stmt;
+    ScopedStream stream;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
+    int64_t count = -1;
+    char sql[256] = { 0 };
+    int na_rc = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
     std::snprintf( sql, sizeof( sql ), "SELECT COUNT(*) FROM %s", table );
@@ -906,47 +867,47 @@ static int64_t CountRows(
     rc = AdbcStatementNew( conn, &stmt, &err.err );
     if( rc != ADBC_STATUS_OK )
     {
-        return( -1 );
+        return ( -1 );
     }
 
     rc = AdbcStatementSetSqlQuery( &stmt, sql, &err.err );
     if( rc != ADBC_STATUS_OK )
     {
         AdbcStatementRelease( &stmt, nullptr );
-        return( -1 );
+        return ( -1 );
     }
 
     rc = AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err );
     if( rc != ADBC_STATUS_OK )
     {
         AdbcStatementRelease( &stmt, nullptr );
-        return( -1 );
+        return ( -1 );
     }
 
-    ScopedSchema  schema;
+    ScopedSchema schema;
     na_rc = stream.stream.get_schema( &stream.stream, &schema.schema );
     if( na_rc != NANOARROW_OK )
     {
         AdbcStatementRelease( &stmt, nullptr );
-        return( -1 );
+        return ( -1 );
     }
 
-    ScopedArray  batch;
+    ScopedArray batch;
     na_rc = stream.stream.get_next( &stream.stream, &batch.array );
     if( na_rc != NANOARROW_OK || batch.array.release == nullptr )
     {
         AdbcStatementRelease( &stmt, nullptr );
-        return( -1 );
+        return ( -1 );
     }
 
-    ArrowArrayView  view;
+    ArrowArrayView view;
     ArrowArrayViewInitFromSchema( &view, &schema.schema, nullptr );
     ArrowArrayViewSetArray( &view, &batch.array, nullptr );
     count = ArrowArrayViewGetIntUnsafe( view.children[0], 0 );
     ArrowArrayViewReset( &view );
 
     AdbcStatementRelease( &stmt, nullptr );
-    return( count );
+    return ( count );
 }
 
 /*
@@ -954,57 +915,45 @@ static int64_t CountRows(
  */
 TEST_F( Db2LiveFixture, IngestCreateAndInsert )
 {
-    AdbcStatement  stmt;
-    ScopedError    err;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    AdbcStatement stmt;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
-/*
- *  Ensure the target table does not exist before the test.
- */
+    /*
+     *  Ensure the target table does not exist before the test.
+     */
 
     ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.ADBC_INGEST_TMP" );
 
-/*
- *  Build a 3-row stream: ID=1/2/3, NAME=Alice/Bob/Carol.
- */
+    /*
+     *  Build a 3-row stream: ID=1/2/3, NAME=Alice/Bob/Carol.
+     */
 
-    ArrowArrayStream  bind_stream;
+    ArrowArrayStream bind_stream;
     std::memset( &bind_stream, 0, sizeof( bind_stream ) );
 
-    BuildIngestStream(
-        { 1, 2, 3 },
-        { "Alice", "Bob", "Carol" },
-        &bind_stream );
+    BuildIngestStream( { 1, 2, 3 }, { "Alice", "Bob", "Carol" }, &bind_stream );
 
-/*
- *  Set up the ingest statement.
- */
+    /*
+     *  Set up the ingest statement.
+     */
 
     rc = AdbcStatementNew( &conn_, &stmt, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
-             "ARROW_ADBC",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_DB_SCHEMA, "ARROW_ADBC", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ADBC_INGEST_TMP",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_TABLE, "ADBC_INGEST_TMP", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_MODE,
-             ADBC_INGEST_OPTION_MODE_CREATE,
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_MODE, ADBC_INGEST_OPTION_MODE_CREATE, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementBindStream( &stmt, &bind_stream, &err.err );
@@ -1017,15 +966,15 @@ TEST_F( Db2LiveFixture, IngestCreateAndInsert )
 
     AdbcStatementRelease( &stmt, nullptr );
 
-/*
- *  Verify 3 rows exist in the new table.
- */
+    /*
+     *  Verify 3 rows exist in the new table.
+     */
 
     EXPECT_EQ( CountRows( &conn_, "ARROW_ADBC.ADBC_INGEST_TMP" ), 3 );
 
-/*
- *  Cleanup.
- */
+    /*
+     *  Cleanup.
+     */
 
     ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.ADBC_INGEST_TMP" );
 }
@@ -1035,29 +984,27 @@ TEST_F( Db2LiveFixture, IngestCreateAndInsert )
  */
 TEST_F( Db2LiveFixture, IngestAppend )
 {
-    AdbcStatement  stmt;
-    ScopedError    err;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    AdbcStatement stmt;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
-/*
- *  Create the table with 1 existing row.
- */
+    /*
+     *  Create the table with 1 existing row.
+     */
 
     ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.ADBC_INGEST_TMP" );
-    ExecUpdate(
-        "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
-        "( ID INTEGER, NAME VARCHAR(512) )" );
-    ExecUpdate(
-        "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP VALUES ( 0, 'Existing' )" );
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
+                "( ID INTEGER, NAME VARCHAR(512) )" );
+    ExecUpdate( "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP VALUES ( 0, 'Existing' )" );
 
-/*
- *  Append 2 rows via ingest.
- */
+    /*
+     *  Append 2 rows via ingest.
+     */
 
-    ArrowArrayStream  bind_stream;
+    ArrowArrayStream bind_stream;
     std::memset( &bind_stream, 0, sizeof( bind_stream ) );
     BuildIngestStream( { 1, 2 }, { "Alice", "Bob" }, &bind_stream );
 
@@ -1065,24 +1012,15 @@ TEST_F( Db2LiveFixture, IngestAppend )
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
-             "ARROW_ADBC",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_DB_SCHEMA, "ARROW_ADBC", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ADBC_INGEST_TMP",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_TABLE, "ADBC_INGEST_TMP", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_MODE,
-             ADBC_INGEST_OPTION_MODE_APPEND,
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_MODE, ADBC_INGEST_OPTION_MODE_APPEND, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementBindStream( &stmt, &bind_stream, &err.err );
@@ -1095,9 +1033,9 @@ TEST_F( Db2LiveFixture, IngestAppend )
 
     AdbcStatementRelease( &stmt, nullptr );
 
-/*
- *  Total must be 1 (existing) + 2 (appended) = 3.
- */
+    /*
+     *  Total must be 1 (existing) + 2 (appended) = 3.
+     */
 
     EXPECT_EQ( CountRows( &conn_, "ARROW_ADBC.ADBC_INGEST_TMP" ), 3 );
 
@@ -1109,33 +1047,30 @@ TEST_F( Db2LiveFixture, IngestAppend )
  */
 TEST_F( Db2LiveFixture, IngestReplace )
 {
-    AdbcStatement  stmt;
-    ScopedError    err;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    AdbcStatement stmt;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
-/*
- *  Create the table with 5 existing rows.
- */
+    /*
+     *  Create the table with 5 existing rows.
+     */
 
     ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.ADBC_INGEST_TMP" );
-    ExecUpdate(
-        "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
-        "( ID INTEGER, NAME VARCHAR(512) )" );
-    ExecUpdate(
-        "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP "
-        "VALUES ( 99, 'OldRow1' )" );
-    ExecUpdate(
-        "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP "
-        "VALUES ( 100, 'OldRow2' )" );
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
+                "( ID INTEGER, NAME VARCHAR(512) )" );
+    ExecUpdate( "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP "
+                "VALUES ( 99, 'OldRow1' )" );
+    ExecUpdate( "INSERT INTO ARROW_ADBC.ADBC_INGEST_TMP "
+                "VALUES ( 100, 'OldRow2' )" );
 
-/*
- *  Replace with 1 new row.
- */
+    /*
+     *  Replace with 1 new row.
+     */
 
-    ArrowArrayStream  bind_stream;
+    ArrowArrayStream bind_stream;
     std::memset( &bind_stream, 0, sizeof( bind_stream ) );
     BuildIngestStream( { 1 }, { "NewRow" }, &bind_stream );
 
@@ -1143,24 +1078,15 @@ TEST_F( Db2LiveFixture, IngestReplace )
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
-             "ARROW_ADBC",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_DB_SCHEMA, "ARROW_ADBC", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ADBC_INGEST_TMP",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_TABLE, "ADBC_INGEST_TMP", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_MODE,
-             ADBC_INGEST_OPTION_MODE_REPLACE,
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_MODE, ADBC_INGEST_OPTION_MODE_REPLACE, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementBindStream( &stmt, &bind_stream, &err.err );
@@ -1173,9 +1099,9 @@ TEST_F( Db2LiveFixture, IngestReplace )
 
     AdbcStatementRelease( &stmt, nullptr );
 
-/*
- *  Only 1 row should remain — old rows dropped by replace.
- */
+    /*
+     *  Only 1 row should remain — old rows dropped by replace.
+     */
 
     EXPECT_EQ( CountRows( &conn_, "ARROW_ADBC.ADBC_INGEST_TMP" ), 1 );
 
@@ -1187,23 +1113,22 @@ TEST_F( Db2LiveFixture, IngestReplace )
  */
 TEST_F( Db2LiveFixture, IngestCreateFailsIfTableExists )
 {
-    AdbcStatement  stmt;
-    ScopedError    err;
-    AdbcStatusCode rc   = ADBC_STATUS_OK;
-    int64_t        rows = 0;
+    AdbcStatement stmt;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
 
     std::memset( &stmt, 0, sizeof( stmt ) );
 
-/*
- *  Create the table upfront so mode=create must fail.
- */
+    /*
+     *  Create the table upfront so mode=create must fail.
+     */
 
     ExecUpdateIgnore( "DROP TABLE ARROW_ADBC.ADBC_INGEST_TMP" );
-    ExecUpdate(
-        "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
-        "( ID INTEGER, NAME VARCHAR(512) )" );
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_INGEST_TMP "
+                "( ID INTEGER, NAME VARCHAR(512) )" );
 
-    ArrowArrayStream  bind_stream;
+    ArrowArrayStream bind_stream;
     std::memset( &bind_stream, 0, sizeof( bind_stream ) );
     BuildIngestStream( { 1 }, { "Alice" }, &bind_stream );
 
@@ -1211,24 +1136,15 @@ TEST_F( Db2LiveFixture, IngestCreateFailsIfTableExists )
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_DB_SCHEMA,
-             "ARROW_ADBC",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_DB_SCHEMA, "ARROW_ADBC", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_TARGET_TABLE,
-             "ADBC_INGEST_TMP",
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_TARGET_TABLE, "ADBC_INGEST_TMP", &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementSetOption(
-             &stmt,
-             ADBC_INGEST_OPTION_MODE,
-             ADBC_INGEST_OPTION_MODE_CREATE,
-             &err.err );
+        &stmt, ADBC_INGEST_OPTION_MODE, ADBC_INGEST_OPTION_MODE_CREATE, &err.err );
     ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
 
     rc = AdbcStatementBindStream( &stmt, &bind_stream, &err.err );
@@ -1236,9 +1152,9 @@ TEST_F( Db2LiveFixture, IngestCreateFailsIfTableExists )
 
     rc = AdbcStatementExecuteQuery( &stmt, nullptr, &rows, &err.err );
 
-/*
- *  ADBC spec §5.1.1.2: mode=create on existing table → ADBC_STATUS_ALREADY_EXISTS.
- */
+    /*
+     *  ADBC spec §5.1.1.2: mode=create on existing table → ADBC_STATUS_ALREADY_EXISTS.
+     */
 
     EXPECT_EQ( rc, ADBC_STATUS_ALREADY_EXISTS ) << err.message();
 

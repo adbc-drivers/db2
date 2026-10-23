@@ -18,19 +18,19 @@
 /*
  *  Human-readable name reported via ADBC_INFO_DRIVER_NAME.
  */
-#define DB2ADBC_DRIVER_NAME          "ADBC Db2 Driver"
+#define DB2ADBC_DRIVER_NAME "ADBC Db2 Driver"
 
 /*
  *  Semantic version of this driver reported via ADBC_INFO_DRIVER_VERSION.
  *  Bump when releasing a new version.
  */
-#define DB2ADBC_DRIVER_VERSION       "0.0.1"
+#define DB2ADBC_DRIVER_VERSION "0.0.1"
 
 /*
  *  Version of the Arrow C Data Interface / nanoarrow this driver was
  *  built against.  Reported via ADBC_INFO_DRIVER_ARROW_VERSION and
  *  ADBC_INFO_VENDOR_ARROW_VERSION.
  */
-#define DB2ADBC_ARROW_VERSION        "21.0.0"
+#define DB2ADBC_ARROW_VERSION "21.0.0"
 
-#endif  // ADBC_DRIVER_DB2_DB2_INFO_H
+#endif // ADBC_DRIVER_DB2_DB2_INFO_H

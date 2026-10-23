@@ -40,12 +40,11 @@ using adbc::driver::Status;
 ///   handle       — the CLI handle to query for diagnostics
 ///   fallback_msg — used verbatim when SQLGetDiagRec returns no records
 ///                  (e.g. the handle is SQL_NULL_HANDLE)
-Status Db2MakeStatus(
-    AdbcStatusCode code,
-    SQLSMALLINT handle_type,
-    SQLHANDLE handle,
-    const char* fallback_msg );
+Status Db2MakeStatus( AdbcStatusCode code,
+                      SQLSMALLINT handle_type,
+                      SQLHANDLE handle,
+                      const char* fallback_msg );
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_ERROR_H
+#endif // ADBC_DRIVER_DB2_ERROR_H

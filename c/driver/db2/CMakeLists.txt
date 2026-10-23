@@ -35,19 +35,24 @@ if(NOT DB2_HOME_HINTS)
     list(APPEND _PYTHON_CANDIDATES "${PYTHON_EXECUTABLE}")
   endif()
   if(DEFINED ENV{VIRTUAL_ENV})
-    list(APPEND _PYTHON_CANDIDATES "$ENV{VIRTUAL_ENV}/bin/python3" "$ENV{VIRTUAL_ENV}/bin/python")
+    list(APPEND _PYTHON_CANDIDATES "$ENV{VIRTUAL_ENV}/bin/python3"
+         "$ENV{VIRTUAL_ENV}/bin/python")
   endif()
   if(DEFINED ENV{CONDA_PREFIX})
-    list(APPEND _PYTHON_CANDIDATES "$ENV{CONDA_PREFIX}/bin/python3" "$ENV{CONDA_PREFIX}/bin/python")
+    list(APPEND _PYTHON_CANDIDATES "$ENV{CONDA_PREFIX}/bin/python3"
+         "$ENV{CONDA_PREFIX}/bin/python")
   endif()
 
-  find_package(Python3 COMPONENTS Interpreter QUIET)
+  find_package(Python3
+               COMPONENTS Interpreter
+               QUIET)
   if(Python3_FOUND AND Python3_EXECUTABLE)
     list(APPEND _PYTHON_CANDIDATES "${Python3_EXECUTABLE}")
   endif()
   list(APPEND _PYTHON_CANDIDATES "python3" "python")
 
-  set(_PY_DISCOVERY_SCRIPT "import importlib, pathlib, site
+  set(_PY_DISCOVERY_SCRIPT
+      "import importlib, pathlib, site
 try:
     ibm = pathlib.Path(importlib.import_module('ibm_db').__file__).resolve().parent
     cands = [ibm / 'clidriver', ibm.parent / 'clidriver']
@@ -61,12 +66,12 @@ except Exception:
     pass")
 
   foreach(_py_exe ${_PYTHON_CANDIDATES})
-    if(EXISTS "${_py_exe}" OR _py_exe STREQUAL "python3" OR _py_exe STREQUAL "python")
-      execute_process(
-        COMMAND ${_py_exe} -c "${_PY_DISCOVERY_SCRIPT}"
-        OUTPUT_VARIABLE _AUTO_DB2_HOME
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET)
+    if(EXISTS "${_py_exe}"
+       OR _py_exe STREQUAL "python3"
+       OR _py_exe STREQUAL "python")
+      execute_process(COMMAND ${_py_exe} -c "${_PY_DISCOVERY_SCRIPT}"
+                      OUTPUT_VARIABLE _AUTO_DB2_HOME
+                      OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
       if(_AUTO_DB2_HOME AND EXISTS "${_AUTO_DB2_HOME}")
         list(APPEND DB2_HOME_HINTS "${_AUTO_DB2_HOME}")
         break()
@@ -94,10 +99,9 @@ find_library(DB2_LIBRARY
              DOC "IBM Db2 CLI library")
 
 if(NOT DB2_INCLUDE_DIR OR NOT DB2_LIBRARY)
-  message(FATAL_ERROR
-    "IBM Db2 CLI headers or library not found. "
-    "Install ibm_db (pip install ibm_db) and set IBM_DB_HOME, "
-    "or pass -DIBM_DB_HOME=<path> to cmake.")
+  message(FATAL_ERROR "IBM Db2 CLI headers or library not found. "
+                      "Install ibm_db (pip install ibm_db) and set IBM_DB_HOME, "
+                      "or pass -DIBM_DB_HOME=<path> to cmake.")
 endif()
 
 message(STATUS "Db2 CLI include: ${DB2_INCLUDE_DIR}")
@@ -156,30 +160,28 @@ add_arrow_lib(adbc_driver_db2
 foreach(LIB_TARGET ${ADBC_LIBRARIES})
   get_target_property(LIB_TARGET_TYPE ${LIB_TARGET} TYPE)
   set(LIB_TARGET_IS_DYNAMIC FALSE)
-  if(LIB_TARGET_TYPE STREQUAL "SHARED_LIBRARY" OR
-     LIB_TARGET_TYPE STREQUAL "MODULE_LIBRARY")
+  if(LIB_TARGET_TYPE STREQUAL "SHARED_LIBRARY" OR LIB_TARGET_TYPE STREQUAL
+                                                  "MODULE_LIBRARY")
     set(LIB_TARGET_IS_DYNAMIC TRUE)
   endif()
   target_compile_definitions(${LIB_TARGET} PRIVATE ADBC_EXPORTING)
-  target_include_directories(${LIB_TARGET}
-                             SYSTEM PRIVATE
-                             ${REPOSITORY_ROOT}/c/
-                             ${REPOSITORY_ROOT}/c/include/
-                             ${REPOSITORY_ROOT}/c/driver
-                             ${DB2_INCLUDE_DIR})
+  target_include_directories(${LIB_TARGET} SYSTEM
+                             PRIVATE ${REPOSITORY_ROOT}/c/ ${REPOSITORY_ROOT}/c/include/
+                                     ${REPOSITORY_ROOT}/c/driver ${DB2_INCLUDE_DIR})
   if(DB2_LIBRARY_DIR AND LIB_TARGET_IS_DYNAMIC)
-    set_property(TARGET ${LIB_TARGET} APPEND PROPERTY BUILD_RPATH
-                 "${DB2_RPATH_DIRS}")
+    set_property(TARGET ${LIB_TARGET}
+                 APPEND
+                 PROPERTY BUILD_RPATH "${DB2_RPATH_DIRS}")
     if(APPLE)
-      set_property(TARGET ${LIB_TARGET} APPEND PROPERTY INSTALL_RPATH
-                   "@loader_path/../clidriver/lib"
-                   "@loader_path/../ibm_db.libs"
-                   "${DB2_RPATH_DIRS}")
+      set_property(TARGET ${LIB_TARGET}
+                   APPEND
+                   PROPERTY INSTALL_RPATH "@loader_path/../clidriver/lib"
+                            "@loader_path/../ibm_db.libs" "${DB2_RPATH_DIRS}")
     else()
-      set_property(TARGET ${LIB_TARGET} APPEND PROPERTY INSTALL_RPATH
-                   "$ORIGIN/../clidriver/lib"
-                   "$ORIGIN/../ibm_db.libs"
-                   "${DB2_RPATH_DIRS}")
+      set_property(TARGET ${LIB_TARGET}
+                   APPEND
+                   PROPERTY INSTALL_RPATH "$ORIGIN/../clidriver/lib"
+                            "$ORIGIN/../ibm_db.libs" "${DB2_RPATH_DIRS}")
       if(NOT WIN32)
         foreach(_dir ${DB2_RPATH_DIRS})
           target_link_options(${LIB_TARGET} PRIVATE "-Wl,-rpath-link,${_dir}")
@@ -187,16 +189,17 @@ foreach(LIB_TARGET ${ADBC_LIBRARIES})
       endif()
     endif()
   endif()
-  if(APPLE AND DB2_LIBRARY_NAME AND LIB_TARGET_IS_DYNAMIC)
-    add_custom_command(TARGET ${LIB_TARGET} POST_BUILD
-                       COMMAND ${CMAKE_INSTALL_NAME_TOOL} -change
-                               "${DB2_LIBRARY_NAME}" "@rpath/${DB2_LIBRARY_NAME}"
-                               "$<TARGET_FILE:${LIB_TARGET}>"
+  if(APPLE
+     AND DB2_LIBRARY_NAME
+     AND LIB_TARGET_IS_DYNAMIC)
+    add_custom_command(TARGET ${LIB_TARGET}
+                       POST_BUILD
+                       COMMAND ${CMAKE_INSTALL_NAME_TOOL} -change "${DB2_LIBRARY_NAME}"
+                               "@rpath/${DB2_LIBRARY_NAME}" "$<TARGET_FILE:${LIB_TARGET}>"
                        VERBATIM)
   endif()
   if(NOT ADBC_DEFINE_COMMON_ENTRYPOINTS)
-    target_compile_definitions(${LIB_TARGET}
-                               PRIVATE ${ADBC_TARGET_COMPILE_DEFINITIONS})
+    target_compile_definitions(${LIB_TARGET} PRIVATE ${ADBC_TARGET_COMPILE_DEFINITIONS})
   endif()
 endforeach()
 
@@ -205,9 +208,8 @@ endforeach()
 # ---------------------------------------------------------------------------
 if(ADBC_BUILD_SHARED)
   install(TARGETS adbc_driver_db2_shared
-          LIBRARY  DESTINATION adbc_driver_ibm_db2
-          RUNTIME  DESTINATION adbc_driver_ibm_db2
-          OPTIONAL)
+          LIBRARY DESTINATION adbc_driver_ibm_db2
+          RUNTIME DESTINATION adbc_driver_ibm_db2 OPTIONAL)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -241,18 +243,18 @@ if(ADBC_BUILD_TESTS)
                 EXTRA_LINK_LIBS
                 ${UNIT_TEST_LINK_LIBS})
   target_compile_features(adbc-driver-db2-test PRIVATE cxx_std_17)
-  target_include_directories(adbc-driver-db2-test
-                             SYSTEM PRIVATE
-                             ${REPOSITORY_ROOT}/c/
-                             ${REPOSITORY_ROOT}/c/include/
-                             ${REPOSITORY_ROOT}/c/driver
-                             ${REPOSITORY_ROOT}/c/vendor
-                             ${REPOSITORY_ROOT}/c/vendor/fmt/include
-                             ${REPOSITORY_ROOT}/c/vendor/nanoarrow
-                             ${DB2_INCLUDE_DIR})
+  target_include_directories(adbc-driver-db2-test SYSTEM
+                             PRIVATE ${REPOSITORY_ROOT}/c/
+                                     ${REPOSITORY_ROOT}/c/include/
+                                     ${REPOSITORY_ROOT}/c/driver
+                                     ${REPOSITORY_ROOT}/c/vendor
+                                     ${REPOSITORY_ROOT}/c/vendor/fmt/include
+                                     ${REPOSITORY_ROOT}/c/vendor/nanoarrow
+                                     ${DB2_INCLUDE_DIR})
   if(DB2_RPATH_DIRS)
-    set_property(TARGET adbc-driver-db2-test APPEND PROPERTY BUILD_RPATH
-                 "${DB2_RPATH_DIRS}")
+    set_property(TARGET adbc-driver-db2-test
+                 APPEND
+                 PROPERTY BUILD_RPATH "${DB2_RPATH_DIRS}")
     if(NOT APPLE AND NOT WIN32)
       foreach(_dir ${DB2_RPATH_DIRS})
         target_link_options(adbc-driver-db2-test PRIVATE "-Wl,-rpath-link,${_dir}")
@@ -273,21 +275,22 @@ if(ADBC_BUILD_TESTS)
                 EXTRA_LINK_LIBS
                 ${TEST_LINK_LIBS})
   target_compile_features(adbc-driver-db2-integration-test PRIVATE cxx_std_17)
-  target_include_directories(adbc-driver-db2-integration-test
-                             SYSTEM PRIVATE
-                             ${REPOSITORY_ROOT}/c/
-                             ${REPOSITORY_ROOT}/c/include/
-                             ${REPOSITORY_ROOT}/c/driver
-                             ${REPOSITORY_ROOT}/c/vendor
-                             ${REPOSITORY_ROOT}/c/vendor/fmt/include
-                             ${REPOSITORY_ROOT}/c/vendor/nanoarrow
-                             ${DB2_INCLUDE_DIR})
+  target_include_directories(adbc-driver-db2-integration-test SYSTEM
+                             PRIVATE ${REPOSITORY_ROOT}/c/
+                                     ${REPOSITORY_ROOT}/c/include/
+                                     ${REPOSITORY_ROOT}/c/driver
+                                     ${REPOSITORY_ROOT}/c/vendor
+                                     ${REPOSITORY_ROOT}/c/vendor/fmt/include
+                                     ${REPOSITORY_ROOT}/c/vendor/nanoarrow
+                                     ${DB2_INCLUDE_DIR})
   if(DB2_RPATH_DIRS)
-    set_property(TARGET adbc-driver-db2-integration-test APPEND PROPERTY BUILD_RPATH
-                 "${DB2_RPATH_DIRS}")
+    set_property(TARGET adbc-driver-db2-integration-test
+                 APPEND
+                 PROPERTY BUILD_RPATH "${DB2_RPATH_DIRS}")
     if(NOT APPLE AND NOT WIN32)
       foreach(_dir ${DB2_RPATH_DIRS})
-        target_link_options(adbc-driver-db2-integration-test PRIVATE "-Wl,-rpath-link,${_dir}")
+        target_link_options(adbc-driver-db2-integration-test PRIVATE
+                            "-Wl,-rpath-link,${_dir}")
       endforeach()
     endif()
   endif()
@@ -307,21 +310,22 @@ if(ADBC_BUILD_TESTS)
                 adbc_validation
                 adbc_validation_util)
   target_compile_features(adbc-driver-db2-validation-test PRIVATE cxx_std_17)
-  target_include_directories(adbc-driver-db2-validation-test
-                             SYSTEM PRIVATE
-                             ${REPOSITORY_ROOT}/c/
-                             ${REPOSITORY_ROOT}/c/include/
-                             ${REPOSITORY_ROOT}/c/driver
-                             ${REPOSITORY_ROOT}/c/vendor
-                             ${REPOSITORY_ROOT}/c/vendor/fmt/include
-                             ${REPOSITORY_ROOT}/c/vendor/nanoarrow
-                             ${DB2_INCLUDE_DIR})
+  target_include_directories(adbc-driver-db2-validation-test SYSTEM
+                             PRIVATE ${REPOSITORY_ROOT}/c/
+                                     ${REPOSITORY_ROOT}/c/include/
+                                     ${REPOSITORY_ROOT}/c/driver
+                                     ${REPOSITORY_ROOT}/c/vendor
+                                     ${REPOSITORY_ROOT}/c/vendor/fmt/include
+                                     ${REPOSITORY_ROOT}/c/vendor/nanoarrow
+                                     ${DB2_INCLUDE_DIR})
   if(DB2_RPATH_DIRS)
-    set_property(TARGET adbc-driver-db2-validation-test APPEND PROPERTY BUILD_RPATH
-                 "${DB2_RPATH_DIRS}")
+    set_property(TARGET adbc-driver-db2-validation-test
+                 APPEND
+                 PROPERTY BUILD_RPATH "${DB2_RPATH_DIRS}")
     if(NOT APPLE AND NOT WIN32)
       foreach(_dir ${DB2_RPATH_DIRS})
-        target_link_options(adbc-driver-db2-validation-test PRIVATE "-Wl,-rpath-link,${_dir}")
+        target_link_options(adbc-driver-db2-validation-test PRIVATE
+                            "-Wl,-rpath-link,${_dir}")
       endforeach()
     endif()
   endif()
@@ -346,18 +350,18 @@ if(ADBC_BUILD_BENCHMARKS)
                 adbc_validation_util
                 ${DB2_LIBRARY})
   target_compile_features(adbc-db2-benchmark PRIVATE cxx_std_17)
-  target_include_directories(adbc-db2-benchmark
-                             SYSTEM PRIVATE
-                             ${REPOSITORY_ROOT}/c/
-                             ${REPOSITORY_ROOT}/c/include/
-                             ${REPOSITORY_ROOT}/c/driver
-                             ${REPOSITORY_ROOT}/c/vendor
-                             ${REPOSITORY_ROOT}/c/vendor/fmt/include
-                             ${REPOSITORY_ROOT}/c/vendor/nanoarrow
-                             ${DB2_INCLUDE_DIR})
+  target_include_directories(adbc-db2-benchmark SYSTEM
+                             PRIVATE ${REPOSITORY_ROOT}/c/
+                                     ${REPOSITORY_ROOT}/c/include/
+                                     ${REPOSITORY_ROOT}/c/driver
+                                     ${REPOSITORY_ROOT}/c/vendor
+                                     ${REPOSITORY_ROOT}/c/vendor/fmt/include
+                                     ${REPOSITORY_ROOT}/c/vendor/nanoarrow
+                                     ${DB2_INCLUDE_DIR})
   if(DB2_RPATH_DIRS)
-    set_property(TARGET adbc-db2-benchmark APPEND PROPERTY BUILD_RPATH
-                 "${DB2_RPATH_DIRS}")
+    set_property(TARGET adbc-db2-benchmark
+                 APPEND
+                 PROPERTY BUILD_RPATH "${DB2_RPATH_DIRS}")
     if(NOT APPLE AND NOT WIN32)
       foreach(_dir ${DB2_RPATH_DIRS})
         target_link_options(adbc-db2-benchmark PRIVATE "-Wl,-rpath-link,${_dir}")

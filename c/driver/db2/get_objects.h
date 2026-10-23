@@ -47,82 +47,75 @@ using adbc::driver::Status;
 ///   LoadColumns()  — SQLColumns with full xdbc metadata
 class Db2GetObjectsHelper : public adbc::driver::GetObjectsHelper
 {
-public:
-
+  public:
     explicit Db2GetObjectsHelper( SQLHDBC hdbc );
     ~Db2GetObjectsHelper() override = default;
 
-    Status Load(
-        adbc::driver::GetObjectsDepth depth,
-        std::optional<std::string_view> catalog_filter,
-        std::optional<std::string_view> schema_filter,
-        std::optional<std::string_view> table_filter,
-        std::optional<std::string_view> column_filter,
-        const std::vector<std::string_view>& table_types ) override;
+    Status Load( adbc::driver::GetObjectsDepth depth,
+                 std::optional<std::string_view> catalog_filter,
+                 std::optional<std::string_view> schema_filter,
+                 std::optional<std::string_view> table_filter,
+                 std::optional<std::string_view> column_filter,
+                 const std::vector<std::string_view>& table_types ) override;
 
-    Status LoadCatalogs(
-        std::optional<std::string_view> catalog_filter ) override;
+    Status LoadCatalogs( std::optional<std::string_view> catalog_filter ) override;
 
     adbc::driver::Result<std::optional<std::string_view>> NextCatalog() override;
 
-    Status LoadSchemas(
-        std::string_view catalog,
-        std::optional<std::string_view> schema_filter ) override;
+    Status LoadSchemas( std::string_view catalog,
+                        std::optional<std::string_view> schema_filter ) override;
 
     adbc::driver::Result<std::optional<std::string_view>> NextSchema() override;
 
-    Status LoadTables(
-        std::string_view catalog,
-        std::string_view schema,
-        std::optional<std::string_view> table_filter,
-        const std::vector<std::string_view>& table_types ) override;
+    Status LoadTables( std::string_view catalog,
+                       std::string_view schema,
+                       std::optional<std::string_view> table_filter,
+                       const std::vector<std::string_view>& table_types ) override;
 
     adbc::driver::Result<std::optional<Table>> NextTable() override;
 
-    Status LoadColumns(
-        std::string_view catalog,
-        std::string_view schema,
-        std::string_view table,
-        std::optional<std::string_view> column_filter ) override;
+    Status LoadColumns( std::string_view catalog,
+                        std::string_view schema,
+                        std::string_view table,
+                        std::optional<std::string_view> column_filter ) override;
 
     adbc::driver::Result<std::optional<Column>> NextColumn() override;
 
     /// Constraints deferred to a later milestone — always returns nullopt.
     adbc::driver::Result<std::optional<Constraint>> NextConstraint() override;
 
-private:
-
+  private:
     /// Internal storage for one SQLTables row (name + type strings).
     struct TableRow
     {
-        std::string  name;
-        std::string  type;
+        std::string name;
+        std::string type;
     };
 
-    SQLHDBC  hdbc_;
+    SQLHDBC hdbc_;
 
-    std::vector<std::string>  catalogs_;
-    size_t                    catalog_idx_;
+    std::vector<std::string> catalogs_;
+    size_t catalog_idx_;
 
-    std::vector<std::string>  schemas_;
-    size_t                    schema_idx_;
+    std::vector<std::string> schemas_;
+    size_t schema_idx_;
 
-    std::vector<TableRow>     tables_;
-    size_t                    table_idx_;
+    std::vector<TableRow> tables_;
+    size_t table_idx_;
 
-    std::vector<Column>       columns_;
-    size_t                    column_idx_;
+    std::vector<Column> columns_;
+    size_t column_idx_;
 
     /// Stable string storage for string_views held in Column entries.
     /// std::deque is used because push_back does not invalidate existing
     /// element addresses (unlike std::vector).
-    std::deque<std::string>   col_names_;
-    std::deque<std::string>   remarks_;
-    std::deque<std::string>   type_names_;
-    std::deque<std::string>   is_nullable_strs_;
+    std::deque<std::string> col_names_;
+    std::deque<std::string> remarks_;
+    std::deque<std::string> type_names_;
+    std::deque<std::string> is_nullable_strs_;
 
-};  // end class Db2GetObjectsHelper
+}; // end class Db2GetObjectsHelper
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_GET_OBJECTS_H
+#endif // ADBC_DRIVER_DB2_GET_OBJECTS_H

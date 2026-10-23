@@ -47,18 +47,14 @@ namespace adbc::db2
  *  Output = None
  *  Return Values = None
  **************************************************************************/
-Db2ResultReader::Db2ResultReader(
-    SQLHSTMT hstmt,
-    std::shared_ptr<Db2ConnControl> control,
-    int64_t batch_size ) :
-    hstmt_( hstmt ),
-    control_( std::move( control ) ),
-    col_count_( 0 ),
-    done_( false ),
-    last_error_(),
-    cols_(),
-    batch_size_( static_cast<SQLULEN>( batch_size > 0 ? batch_size : DB2ADBC_RESULT_BATCH_SIZE ) ),
-    rows_fetched_( 0 )
+Db2ResultReader::Db2ResultReader( SQLHSTMT hstmt,
+                                  std::shared_ptr<Db2ConnControl> control,
+                                  int64_t batch_size )
+    : hstmt_( hstmt ), control_( std::move( control ) ), col_count_( 0 ), done_( false ),
+      last_error_(), cols_(),
+      batch_size_( static_cast<SQLULEN>( batch_size > 0 ? batch_size
+                                                        : DB2ADBC_RESULT_BATCH_SIZE ) ),
+      rows_fetched_( 0 )
 {
     std::memset( &schema_, 0, sizeof( schema_ ) );
     wchar_buf_.resize( DB2ADBC_WCHAR_FETCH_BUF_LEN / sizeof( SQLWCHAR ) );
@@ -80,23 +76,23 @@ Db2ResultReader::~Db2ResultReader()
         schema_.release( &schema_ );
     }
 
-/*
- *  The reader owns hstmt_ (transferred from Db2Statement::ExecuteQueryImpl).
- *  Free it only if the parent connection is still alive.  If the connection
- *  was released first, SQLDisconnect already reclaimed every child statement
- *  handle on that DBC — calling SQLFreeHandle(STMT) again would be a
- *  use-after-free producing HY010 (Function sequence error) from the CLI.
- *
- *  We acquire the control mutex for the same window that ReleaseImpl holds it
- *  (alive=false + SQLDisconnect + SQLFreeHandle(DBC)), so there is no race
- *  between "check alive" and "free DBC handle".
- */
+    /*
+     *  The reader owns hstmt_ (transferred from Db2Statement::ExecuteQueryImpl).
+     *  Free it only if the parent connection is still alive.  If the connection
+     *  was released first, SQLDisconnect already reclaimed every child statement
+     *  handle on that DBC — calling SQLFreeHandle(STMT) again would be a
+     *  use-after-free producing HY010 (Function sequence error) from the CLI.
+     *
+     *  We acquire the control mutex for the same window that ReleaseImpl holds it
+     *  (alive=false + SQLDisconnect + SQLFreeHandle(DBC)), so there is no race
+     *  between "check alive" and "free DBC handle".
+     */
 
     if( hstmt_ != SQL_NULL_HSTMT )
     {
         if( control_ )
         {
-            std::lock_guard<std::mutex>  lock( control_->mu );
+            std::lock_guard<std::mutex> lock( control_->mu );
             if( control_->alive )
             {
                 SQLFreeHandle( SQL_HANDLE_STMT, hstmt_ );
@@ -121,89 +117,85 @@ Db2ResultReader::~Db2ResultReader()
  **************************************************************************/
 Status Db2ResultReader::Inspect()
 {
-    SQLRETURN    rc       = SQL_SUCCESS;
-    SQLSMALLINT  n_cols   = 0;
-    ArrowError   na_error;
-    int          na_rc    = 0;
+    SQLRETURN rc = SQL_SUCCESS;
+    SQLSMALLINT n_cols = 0;
+    ArrowError na_error;
+    int na_rc = 0;
 
-/*
- *  Get the number of result columns.
- */
+    /*
+     *  Get the number of result columns.
+     */
 
     rc = SQLNumResultCols( hstmt_, &n_cols );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return( status::IO( DB2ADBC_MSG_NUM_COLS_FAILED ) );
+        return ( status::IO( DB2ADBC_MSG_NUM_COLS_FAILED ) );
     }
     col_count_ = n_cols;
 
-/*
- *  Initialise the top-level struct schema and allocate + init child slots.
- *  ArrowSchemaSetTypeStruct allocates children AND calls ArrowSchemaInit on
- *  each one, so children[i]->format and other pointer fields are zeroed
- *  before we call ArrowSchemaInitFromType on them below.
- */
+    /*
+     *  Initialise the top-level struct schema and allocate + init child slots.
+     *  ArrowSchemaSetTypeStruct allocates children AND calls ArrowSchemaInit on
+     *  each one, so children[i]->format and other pointer fields are zeroed
+     *  before we call ArrowSchemaInitFromType on them below.
+     */
 
     ArrowSchemaInit( &schema_ );
     na_rc = ArrowSchemaSetTypeStruct( &schema_, col_count_ );
     if( na_rc != NANOARROW_OK )
     {
-        return( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
+        return ( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
     }
 
     c_types_.resize( static_cast<size_t>( col_count_ ) );
     cols_.resize( static_cast<size_t>( col_count_ ) );
 
-    bool     has_lob   = false;
-    int64_t  row_width = 0;
+    bool has_lob = false;
+    int64_t row_width = 0;
 
-/*
- *  Describe each column, populate metadata and set the matching Arrow schema type.
- */
+    /*
+     *  Describe each column, populate metadata and set the matching Arrow schema type.
+     */
 
     for( SQLSMALLINT i = 0; i < col_count_; i++ )
     {
-        SQLCHAR      col_name[256] = {0};
-        SQLSMALLINT  name_len    = 0;
-        SQLSMALLINT  col_type    = 0;
-        SQLULEN      col_size    = 0;
-        SQLSMALLINT  decimal_dig = 0;
-        SQLSMALLINT  nullable    = 0;
-        ArrowType    arrow_type  = NANOARROW_TYPE_STRING;
+        SQLCHAR col_name[256] = { 0 };
+        SQLSMALLINT name_len = 0;
+        SQLSMALLINT col_type = 0;
+        SQLULEN col_size = 0;
+        SQLSMALLINT decimal_dig = 0;
+        SQLSMALLINT nullable = 0;
+        ArrowType arrow_type = NANOARROW_TYPE_STRING;
 
-        rc = SQLDescribeCol(
-                 hstmt_,
-                 static_cast<SQLUSMALLINT>( i + 1 ),
-                 col_name,
-                 static_cast<SQLSMALLINT>( sizeof( col_name ) ),
-                 &name_len,
-                 &col_type,
-                 &col_size,
-                 &decimal_dig,
-                 &nullable );
+        rc = SQLDescribeCol( hstmt_,
+                             static_cast<SQLUSMALLINT>( i + 1 ),
+                             col_name,
+                             static_cast<SQLSMALLINT>( sizeof( col_name ) ),
+                             &name_len,
+                             &col_type,
+                             &col_size,
+                             &decimal_dig,
+                             &nullable );
         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
         {
-            return( status::IO( DB2ADBC_MSG_DESCRIBE_COL_FAILED ) );
+            return ( status::IO( DB2ADBC_MSG_DESCRIBE_COL_FAILED ) );
         }
 
-        arrow_type  = SqlTypeToArrowType( col_type );
+        arrow_type = SqlTypeToArrowType( col_type );
         SQLSMALLINT c_type = SqlTypeToCType( col_type );
         c_types_[static_cast<size_t>( i )] = c_type;
 
         Db2ResultColBuffer& cb = cols_[static_cast<size_t>( i )];
-        cb.sql_type       = col_type;
-        cb.col_size       = col_size;
+        cb.sql_type = col_type;
+        cb.col_size = col_size;
         cb.decimal_digits = decimal_dig;
-        cb.nullable       = nullable;
-        cb.arrow_type     = arrow_type;
-        cb.c_type         = c_type;
+        cb.nullable = nullable;
+        cb.arrow_type = arrow_type;
+        cb.c_type = c_type;
 
-        cb.is_lob = ( col_type == SQL_CLOB ||
-                      col_type == SQL_BLOB ||
-                      col_type == SQL_DBCLOB ||
-                      col_type == SQL_LONGVARCHAR ||
-                      col_type == SQL_LONGVARBINARY ||
-                      col_type == SQL_LONGVARGRAPHIC );
+        cb.is_lob = ( col_type == SQL_CLOB || col_type == SQL_BLOB ||
+                      col_type == SQL_DBCLOB || col_type == SQL_LONGVARCHAR ||
+                      col_type == SQL_LONGVARBINARY || col_type == SQL_LONGVARGRAPHIC );
         if( cb.is_lob )
         {
             has_lob = true;
@@ -211,85 +203,85 @@ Status Db2ResultReader::Inspect()
 
         switch( c_type )
         {
-            case SQL_C_SHORT:
-                cb.element_size = sizeof( SQLSMALLINT );
-                break;
-            case SQL_C_LONG:
-                cb.element_size = sizeof( SQLINTEGER );
-                break;
-            case SQL_C_SBIGINT:
-                cb.element_size = sizeof( SQLBIGINT );
-                break;
-            case SQL_C_FLOAT:
-                cb.element_size = sizeof( SQLREAL );
-                break;
-            case SQL_C_DOUBLE:
-                cb.element_size = sizeof( SQLDOUBLE );
-                break;
-            case SQL_C_BIT:
-                cb.element_size = sizeof( SQLCHAR );
-                break;
-            case SQL_C_TYPE_DATE:
-                cb.element_size = sizeof( SQL_DATE_STRUCT );
-                break;
-            case SQL_C_TYPE_TIME:
-                cb.element_size = sizeof( SQL_TIME_STRUCT );
-                break;
-            case SQL_C_TYPE_TIMESTAMP:
-                cb.element_size = sizeof( SQL_TIMESTAMP_STRUCT );
-                break;
-            case SQL_C_CHAR:
-                cb.element_size = ( col_size > 0 && col_size < DB2ADBC_MAX_VARCHAR_BUF_LEN )
+        case SQL_C_SHORT:
+            cb.element_size = sizeof( SQLSMALLINT );
+            break;
+        case SQL_C_LONG:
+            cb.element_size = sizeof( SQLINTEGER );
+            break;
+        case SQL_C_SBIGINT:
+            cb.element_size = sizeof( SQLBIGINT );
+            break;
+        case SQL_C_FLOAT:
+            cb.element_size = sizeof( SQLREAL );
+            break;
+        case SQL_C_DOUBLE:
+            cb.element_size = sizeof( SQLDOUBLE );
+            break;
+        case SQL_C_BIT:
+            cb.element_size = sizeof( SQLCHAR );
+            break;
+        case SQL_C_TYPE_DATE:
+            cb.element_size = sizeof( SQL_DATE_STRUCT );
+            break;
+        case SQL_C_TYPE_TIME:
+            cb.element_size = sizeof( SQL_TIME_STRUCT );
+            break;
+        case SQL_C_TYPE_TIMESTAMP:
+            cb.element_size = sizeof( SQL_TIMESTAMP_STRUCT );
+            break;
+        case SQL_C_CHAR:
+            cb.element_size = ( col_size > 0 && col_size < DB2ADBC_MAX_VARCHAR_BUF_LEN )
                                   ? ( col_size + 1 )
                                   : DB2ADBC_MAX_VARCHAR_BUF_LEN;
-                break;
-            case SQL_C_WCHAR:
-                cb.element_size = ( col_size > 0 && ( col_size + 1 ) * sizeof( SQLWCHAR ) < DB2ADBC_MAX_VARCHAR_BUF_LEN )
+            break;
+        case SQL_C_WCHAR:
+            cb.element_size = ( col_size > 0 && ( col_size + 1 ) * sizeof( SQLWCHAR ) <
+                                                    DB2ADBC_MAX_VARCHAR_BUF_LEN )
                                   ? ( ( col_size + 1 ) * sizeof( SQLWCHAR ) )
                                   : DB2ADBC_MAX_VARCHAR_BUF_LEN;
-                break;
-            case SQL_C_BINARY:
-                cb.element_size = ( col_size > 0 && col_size < DB2ADBC_MAX_VARCHAR_BUF_LEN )
+            break;
+        case SQL_C_BINARY:
+            cb.element_size = ( col_size > 0 && col_size < DB2ADBC_MAX_VARCHAR_BUF_LEN )
                                   ? col_size
                                   : DB2ADBC_MAX_VARCHAR_BUF_LEN;
-                break;
-            default:
-                cb.element_size = DB2ADBC_MAX_VARCHAR_BUF_LEN;
-                break;
+            break;
+        default:
+            cb.element_size = DB2ADBC_MAX_VARCHAR_BUF_LEN;
+            break;
         }
 
-        row_width += static_cast<int64_t>( cb.element_size )
-                     + static_cast<int64_t>( sizeof( SQLLEN ) );
+        row_width += static_cast<int64_t>( cb.element_size ) +
+                     static_cast<int64_t>( sizeof( SQLLEN ) );
 
-/*
- *  TIMESTAMP and TIME32 have no format template in ArrowSchemaFormatTemplate
- *  (nanoarrow returns NULL for them), so ArrowSchemaInitFromType would return
- *  EINVAL.  Use ArrowSchemaSetTypeDateTime directly instead — the child was
- *  already ArrowSchemaInit-ed by ArrowSchemaSetTypeStruct above.
- *  All other types have valid template strings and work with ArrowSchemaInitFromType.
- */
+        /*
+         *  TIMESTAMP and TIME32 have no format template in ArrowSchemaFormatTemplate
+         *  (nanoarrow returns NULL for them), so ArrowSchemaInitFromType would return
+         *  EINVAL.  Use ArrowSchemaSetTypeDateTime directly instead — the child was
+         *  already ArrowSchemaInit-ed by ArrowSchemaSetTypeStruct above.
+         *  All other types have valid template strings and work with
+         * ArrowSchemaInitFromType.
+         */
         if( arrow_type == NANOARROW_TYPE_TIMESTAMP )
         {
-            na_rc = ArrowSchemaSetTypeDateTime(
-                        schema_.children[i],
-                        NANOARROW_TYPE_TIMESTAMP,
-                        NANOARROW_TIME_UNIT_MICRO,
-                        DB2ADBC_TIMEZONE_UTC );
+            na_rc = ArrowSchemaSetTypeDateTime( schema_.children[i],
+                                                NANOARROW_TYPE_TIMESTAMP,
+                                                NANOARROW_TIME_UNIT_MICRO,
+                                                DB2ADBC_TIMEZONE_UTC );
             if( na_rc != NANOARROW_OK )
             {
-                return( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );
+                return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );
             }
         }
         else if( arrow_type == NANOARROW_TYPE_TIME32 )
         {
-            na_rc = ArrowSchemaSetTypeDateTime(
-                        schema_.children[i],
-                        NANOARROW_TYPE_TIME32,
-                        NANOARROW_TIME_UNIT_SECOND,
-                        nullptr );
+            na_rc = ArrowSchemaSetTypeDateTime( schema_.children[i],
+                                                NANOARROW_TYPE_TIME32,
+                                                NANOARROW_TIME_UNIT_SECOND,
+                                                nullptr );
             if( na_rc != NANOARROW_OK )
             {
-                return( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );
+                return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );
             }
         }
         else
@@ -297,16 +289,15 @@ Status Db2ResultReader::Inspect()
             na_rc = ArrowSchemaSetType( schema_.children[i], arrow_type );
             if( na_rc != NANOARROW_OK )
             {
-                return( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
+                return ( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
             }
         }
 
-        na_rc = ArrowSchemaSetName(
-                    schema_.children[i],
-                    reinterpret_cast<const char*>( col_name ) );
+        na_rc = ArrowSchemaSetName( schema_.children[i],
+                                    reinterpret_cast<const char*>( col_name ) );
         if( na_rc != NANOARROW_OK )
         {
-            return( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
+            return ( status::IO( DB2ADBC_MSG_SCHEMA_ALLOC_FAILED ) );
         }
 
         if( nullable == SQL_NULLABLE || nullable == SQL_NULLABLE_UNKNOWN )
@@ -314,12 +305,12 @@ Status Db2ResultReader::Inspect()
             schema_.children[i]->flags |= ARROW_FLAG_NULLABLE;
         }
 
-        (void) na_error;
+        (void)na_error;
     }
 
-/*
- *  Calculate effective batch size.
- */
+    /*
+     *  Calculate effective batch size.
+     */
 
     if( has_lob )
     {
@@ -349,36 +340,29 @@ Status Db2ResultReader::Inspect()
     }
 
     rc = SQLSetStmtAttr(
-             hstmt_,
-             SQL_ATTR_ROW_ARRAY_SIZE,
-             reinterpret_cast<SQLPOINTER>( static_cast<uintptr_t>( batch_size_ ) ),
-             DB2ADBC_ATTR_LEN_IGNORED );
+        hstmt_,
+        SQL_ATTR_ROW_ARRAY_SIZE,
+        reinterpret_cast<SQLPOINTER>( static_cast<uintptr_t>( batch_size_ ) ),
+        DB2ADBC_ATTR_LEN_IGNORED );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return( Db2MakeStatus(
-                    ADBC_STATUS_IO,
-                    SQL_HANDLE_STMT,
-                    hstmt_,
-                    DB2ADBC_MSG_SET_STMT_ATTR_FAILED ) );
+        return ( Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_SET_STMT_ATTR_FAILED ) );
     }
 
-    rc = SQLSetStmtAttr(
-             hstmt_,
-             SQL_ATTR_ROWS_FETCHED_PTR,
-             reinterpret_cast<SQLPOINTER>( &rows_fetched_ ),
-             DB2ADBC_ATTR_LEN_IGNORED );
+    rc = SQLSetStmtAttr( hstmt_,
+                         SQL_ATTR_ROWS_FETCHED_PTR,
+                         reinterpret_cast<SQLPOINTER>( &rows_fetched_ ),
+                         DB2ADBC_ATTR_LEN_IGNORED );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return( Db2MakeStatus(
-                    ADBC_STATUS_IO,
-                    SQL_HANDLE_STMT,
-                    hstmt_,
-                    DB2ADBC_MSG_SET_STMT_ATTR_FAILED ) );
+        return ( Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_SET_STMT_ATTR_FAILED ) );
     }
 
-/*
- *  Bind column buffers.
- */
+    /*
+     *  Bind column buffers.
+     */
 
     for( SQLSMALLINT i = 0; i < col_count_; i++ )
     {
@@ -387,25 +371,23 @@ Status Db2ResultReader::Inspect()
         {
             cb.data.resize( static_cast<size_t>( cb.element_size * batch_size_ ), 0 );
             cb.indicator.resize( static_cast<size_t>( batch_size_ ), 0 );
-            rc = SQLBindCol(
-                     hstmt_,
-                     static_cast<SQLUSMALLINT>( i + 1 ),
-                     cb.c_type,
-                     cb.data.data(),
-                     static_cast<SQLLEN>( cb.element_size ),
-                     cb.indicator.data() );
+            rc = SQLBindCol( hstmt_,
+                             static_cast<SQLUSMALLINT>( i + 1 ),
+                             cb.c_type,
+                             cb.data.data(),
+                             static_cast<SQLLEN>( cb.element_size ),
+                             cb.indicator.data() );
             if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
             {
-                return( Db2MakeStatus(
-                            ADBC_STATUS_IO,
-                            SQL_HANDLE_STMT,
-                            hstmt_,
-                            DB2ADBC_MSG_BIND_COL_FAILED ) );
+                return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                        SQL_HANDLE_STMT,
+                                        hstmt_,
+                                        DB2ADBC_MSG_BIND_COL_FAILED ) );
             }
         }
     }
 
-    return( Status::Ok() );
+    return ( Status::Ok() );
 }
 
 /**************************************************************************
@@ -418,11 +400,11 @@ Status Db2ResultReader::Inspect()
  **************************************************************************/
 void Db2ResultReader::ExportStream( struct ArrowArrayStream* out )
 {
-    out->get_schema     = &Db2ResultReader::GetSchema;
-    out->get_next       = &Db2ResultReader::GetNext;
+    out->get_schema = &Db2ResultReader::GetSchema;
+    out->get_next = &Db2ResultReader::GetNext;
     out->get_last_error = &Db2ResultReader::GetLastError;
-    out->release        = &Db2ResultReader::Release;
-    out->private_data   = this;
+    out->release = &Db2ResultReader::Release;
+    out->private_data = this;
 }
 
 /**************************************************************************
@@ -434,12 +416,10 @@ void Db2ResultReader::ExportStream( struct ArrowArrayStream* out )
  *  Output = out contains copied schema
  *  Return Values = 0 on success, nanoarrow error code otherwise
  **************************************************************************/
-int Db2ResultReader::GetSchema(
-    struct ArrowArrayStream* stream,
-    struct ArrowSchema* out )
+int Db2ResultReader::GetSchema( struct ArrowArrayStream* stream, struct ArrowSchema* out )
 {
     auto* self = reinterpret_cast<Db2ResultReader*>( stream->private_data );
-    return( ArrowSchemaDeepCopy( &self->schema_, out ) );
+    return ( ArrowSchemaDeepCopy( &self->schema_, out ) );
 }
 
 /**************************************************************************
@@ -451,25 +431,23 @@ int Db2ResultReader::GetSchema(
  *  Output = out populated with record batch
  *  Return Values = 0 on success, EIO / nanoarrow error on failure
  **************************************************************************/
-int Db2ResultReader::GetNext(
-    struct ArrowArrayStream* stream,
-    struct ArrowArray* out )
+int Db2ResultReader::GetNext( struct ArrowArrayStream* stream, struct ArrowArray* out )
 {
-    auto*  self   = reinterpret_cast<Db2ResultReader*>( stream->private_data );
-    int    na_rc  = 0;
+    auto* self = reinterpret_cast<Db2ResultReader*>( stream->private_data );
+    int na_rc = 0;
 
     std::memset( out, 0, sizeof( *out ) );
 
     if( self->done_ )
     {
-        return( 0 );
+        return ( 0 );
     }
 
     na_rc = ArrowArrayInitFromSchema( out, &self->schema_, nullptr );
     if( na_rc != NANOARROW_OK )
     {
         self->last_error_ = DB2ADBC_MSG_ARRAY_INIT_FAILED;
-        return( na_rc );
+        return ( na_rc );
     }
 
     na_rc = ArrowArrayStartAppending( out );
@@ -477,38 +455,38 @@ int Db2ResultReader::GetNext(
     {
         self->last_error_ = DB2ADBC_MSG_ARRAY_INIT_FAILED;
         ArrowArrayRelease( out );
-        return( na_rc );
+        return ( na_rc );
     }
 
-    Status  fetch_status = self->FetchBatch( out );
+    Status fetch_status = self->FetchBatch( out );
     if( !fetch_status.ok() )
     {
         self->last_error_ = DB2ADBC_MSG_FETCH_FAILED;
         ArrowArrayRelease( out );
-        return( EIO );
+        return ( EIO );
     }
 
-/*
- *  If no rows were fetched, signal end-of-stream per Arrow C Stream Interface.
- */
+    /*
+     *  If no rows were fetched, signal end-of-stream per Arrow C Stream Interface.
+     */
 
     if( out->length == 0 )
     {
         ArrowArrayRelease( out );
         std::memset( out, 0, sizeof( *out ) );
-        return( 0 );
+        return ( 0 );
     }
 
-    ArrowError  na_error;
+    ArrowError na_error;
     na_rc = ArrowArrayFinishBuildingDefault( out, &na_error );
     if( na_rc != NANOARROW_OK )
     {
         self->last_error_ = DB2ADBC_MSG_ARRAY_FINISH_FAILED;
         ArrowArrayRelease( out );
-        return( na_rc );
+        return ( na_rc );
     }
 
-    return( 0 );
+    return ( 0 );
 }
 
 /**************************************************************************
@@ -519,15 +497,14 @@ int Db2ResultReader::GetNext(
  *  Output = None
  *  Return Values = const char* error string or nullptr
  **************************************************************************/
-const char* Db2ResultReader::GetLastError(
-    struct ArrowArrayStream* stream )
+const char* Db2ResultReader::GetLastError( struct ArrowArrayStream* stream )
 {
     auto* self = reinterpret_cast<Db2ResultReader*>( stream->private_data );
     if( self->last_error_.empty() )
     {
-        return( nullptr );
+        return ( nullptr );
     }
-    return( self->last_error_.c_str() );
+    return ( self->last_error_.c_str() );
 }
 
 /**************************************************************************
@@ -538,13 +515,12 @@ const char* Db2ResultReader::GetLastError(
  *  Output = stream cleared
  *  Return Values = None
  **************************************************************************/
-void Db2ResultReader::Release(
-    struct ArrowArrayStream* stream )
+void Db2ResultReader::Release( struct ArrowArrayStream* stream )
 {
     auto* self = reinterpret_cast<Db2ResultReader*>( stream->private_data );
     delete self;
     stream->private_data = nullptr;
-    stream->release      = nullptr;
+    stream->release = nullptr;
 }
 
 /**************************************************************************
@@ -559,14 +535,14 @@ static bool IsFixedWidthBulkCopyable( ArrowType type )
 {
     switch( type )
     {
-        case NANOARROW_TYPE_INT16:
-        case NANOARROW_TYPE_INT32:
-        case NANOARROW_TYPE_INT64:
-        case NANOARROW_TYPE_FLOAT:
-        case NANOARROW_TYPE_DOUBLE:
-            return( true );
-        default:
-            return( false );
+    case NANOARROW_TYPE_INT16:
+    case NANOARROW_TYPE_INT32:
+    case NANOARROW_TYPE_INT64:
+    case NANOARROW_TYPE_FLOAT:
+    case NANOARROW_TYPE_DOUBLE:
+        return ( true );
+    default:
+        return ( false );
     }
 }
 
@@ -582,18 +558,18 @@ static int FixedWidthBytes( ArrowType type )
 {
     switch( type )
     {
-        case NANOARROW_TYPE_INT16:
-            return( sizeof( int16_t ) );
-        case NANOARROW_TYPE_INT32:
-            return( sizeof( int32_t ) );
-        case NANOARROW_TYPE_INT64:
-            return( sizeof( int64_t ) );
-        case NANOARROW_TYPE_FLOAT:
-            return( sizeof( float ) );
-        case NANOARROW_TYPE_DOUBLE:
-            return( sizeof( double ) );
-        default:
-            return( 0 );
+    case NANOARROW_TYPE_INT16:
+        return ( sizeof( int16_t ) );
+    case NANOARROW_TYPE_INT32:
+        return ( sizeof( int32_t ) );
+    case NANOARROW_TYPE_INT64:
+        return ( sizeof( int64_t ) );
+    case NANOARROW_TYPE_FLOAT:
+        return ( sizeof( float ) );
+    case NANOARROW_TYPE_DOUBLE:
+        return ( sizeof( double ) );
+    default:
+        return ( 0 );
     }
 }
 
@@ -607,21 +583,20 @@ static int FixedWidthBytes( ArrowType type )
  *  Output = child data and validity populated
  *  Return Values = 0 on success, ENOMEM / EINVAL on error
  **************************************************************************/
-static int BulkCopyFixedWidth(
-    struct ArrowArray* child,
-    const Db2ResultColBuffer& cb,
-    int64_t nrows )
+static int BulkCopyFixedWidth( struct ArrowArray* child,
+                               const Db2ResultColBuffer& cb,
+                               int64_t nrows )
 {
     int width = FixedWidthBytes( cb.arrow_type );
     if( width == 0 )
     {
-        return( EINVAL );
+        return ( EINVAL );
     }
 
     ArrowBuffer* data_buf = ArrowArrayBuffer( child, 1 );
     if( ArrowBufferReserve( data_buf, nrows * width ) != NANOARROW_OK )
     {
-        return( ENOMEM );
+        return ( ENOMEM );
     }
     std::memcpy( data_buf->data, cb.data.data(), static_cast<size_t>( nrows * width ) );
     data_buf->size_bytes = nrows * width;
@@ -630,7 +605,7 @@ static int BulkCopyFixedWidth(
     int64_t bitmap_bytes = ( nrows + 7 ) / 8;
     if( ArrowBufferReserve( validity_buf, bitmap_bytes ) != NANOARROW_OK )
     {
-        return( ENOMEM );
+        return ( ENOMEM );
     }
     std::memset( validity_buf->data, 0xFF, static_cast<size_t>( bitmap_bytes ) );
     validity_buf->size_bytes = bitmap_bytes;
@@ -640,18 +615,18 @@ static int BulkCopyFixedWidth(
     {
         if( cb.indicator[static_cast<size_t>( i )] == SQL_NULL_DATA )
         {
-            reinterpret_cast<uint8_t*>( validity_buf->data )[i / 8] &= ~( 1 << ( i % 8 ) );
+            reinterpret_cast<uint8_t*>( validity_buf->data )[i / 8] &=
+                ~( 1 << ( i % 8 ) );
             null_count++;
-            std::memset(
-                reinterpret_cast<uint8_t*>( data_buf->data ) + i * width,
-                0,
-                static_cast<size_t>( width ) );
+            std::memset( reinterpret_cast<uint8_t*>( data_buf->data ) + i * width,
+                         0,
+                         static_cast<size_t>( width ) );
         }
     }
 
     child->length = nrows;
     child->null_count = null_count;
-    return( 0 );
+    return ( 0 );
 }
 
 /**************************************************************************
@@ -665,27 +640,24 @@ static int BulkCopyFixedWidth(
  **************************************************************************/
 Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
 {
-    SQLCHAR                 char_buf[DB2ADBC_LOB_CHUNK_SIZE] = {0};
-    SQLCHAR                 bin_buf[DB2ADBC_LOB_CHUNK_SIZE] = {0};
-    SQLWCHAR                wchar_chunk[DB2ADBC_LOB_CHUNK_SIZE / sizeof( SQLWCHAR )] = {0};
-    SQLLEN                  ind         = 0;
-    SQLRETURN               rc          = SQL_SUCCESS;
-    int                     na_rc       = 0;
+    SQLCHAR char_buf[DB2ADBC_LOB_CHUNK_SIZE] = { 0 };
+    SQLCHAR bin_buf[DB2ADBC_LOB_CHUNK_SIZE] = { 0 };
+    SQLWCHAR wchar_chunk[DB2ADBC_LOB_CHUNK_SIZE / sizeof( SQLWCHAR )] = { 0 };
+    SQLLEN ind = 0;
+    SQLRETURN rc = SQL_SUCCESS;
+    int na_rc = 0;
 
     rows_fetched_ = 0;
     rc = SQLFetch( hstmt_ );
     if( rc == SQL_NO_DATA )
     {
         done_ = true;
-        return( Status::Ok() );
+        return ( Status::Ok() );
     }
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return( Db2MakeStatus(
-                    ADBC_STATUS_IO,
-                    SQL_HANDLE_STMT,
-                    hstmt_,
-                    DB2ADBC_MSG_FETCH_FAILED ) );
+        return ( Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_FETCH_FAILED ) );
     }
 
     SQLULEN nrows = rows_fetched_;
@@ -696,21 +668,19 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
 
     ArrowArrayReserve( array, static_cast<int64_t>( nrows ) );
 
-/*
- *  Fast path: bulk copy fixed-width columns in one contiguous memcpy pass.
- */
+    /*
+     *  Fast path: bulk copy fixed-width columns in one contiguous memcpy pass.
+     */
     for( SQLSMALLINT col = 0; col < col_count_; col++ )
     {
         Db2ResultColBuffer& cb = cols_[static_cast<size_t>( col )];
         if( !cb.is_lob && IsFixedWidthBulkCopyable( cb.arrow_type ) )
         {
             int copy_rc = BulkCopyFixedWidth(
-                              array->children[col],
-                              cb,
-                              static_cast<int64_t>( nrows ) );
+                array->children[col], cb, static_cast<int64_t>( nrows ) );
             if( copy_rc != 0 )
             {
-                return( status::IO( DB2ADBC_MSG_ARRAY_INIT_FAILED ) );
+                return ( status::IO( DB2ADBC_MSG_ARRAY_INIT_FAILED ) );
             }
         }
     }
@@ -719,35 +689,34 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
     {
         for( SQLSMALLINT col = 0; col < col_count_; col++ )
         {
-            Db2ResultColBuffer&  cb     = cols_[static_cast<size_t>( col )];
-            SQLSMALLINT          c_type = cb.c_type;
+            Db2ResultColBuffer& cb = cols_[static_cast<size_t>( col )];
+            SQLSMALLINT c_type = cb.c_type;
 
             if( !cb.is_lob && IsFixedWidthBulkCopyable( cb.arrow_type ) )
             {
                 continue;
             }
 
-/*
- *  -----------------------------------------------------------------------
- *  True LOB column handling via SQLGetData (batch_size_ == 1).
- *  -----------------------------------------------------------------------
- */
+            /*
+             *  -----------------------------------------------------------------------
+             *  True LOB column handling via SQLGetData (batch_size_ == 1).
+             *  -----------------------------------------------------------------------
+             */
             if( cb.is_lob )
             {
                 if( c_type == SQL_C_CHAR )
                 {
-                    std::string  accum;
-                    bool         first = true;
+                    std::string accum;
+                    bool first = true;
 
                     do
                     {
-                        rc = SQLGetData(
-                                 hstmt_,
-                                 static_cast<SQLUSMALLINT>( col + 1 ),
-                                 SQL_C_CHAR,
-                                 char_buf,
-                                 static_cast<SQLLEN>( sizeof( char_buf ) ),
-                                 &ind );
+                        rc = SQLGetData( hstmt_,
+                                         static_cast<SQLUSMALLINT>( col + 1 ),
+                                         SQL_C_CHAR,
+                                         char_buf,
+                                         static_cast<SQLLEN>( sizeof( char_buf ) ),
+                                         &ind );
 
                         if( rc == SQL_NO_DATA )
                         {
@@ -755,11 +724,10 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                         }
                         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
                         {
-                            return( Db2MakeStatus(
-                                        ADBC_STATUS_IO,
-                                        SQL_HANDLE_STMT,
-                                        hstmt_,
-                                        DB2ADBC_MSG_LOB_READ_FAILED ) );
+                            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                                    SQL_HANDLE_STMT,
+                                                    hstmt_,
+                                                    DB2ADBC_MSG_LOB_READ_FAILED ) );
                         }
 
                         if( first && ind == SQL_NULL_DATA )
@@ -767,30 +735,32 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                             na_rc = ArrowArrayAppendNull( array->children[col], 1 );
                             if( na_rc != NANOARROW_OK )
                             {
-                                return( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
+                                return ( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
                             }
                             goto next_col;
                         }
                         first = false;
 
                         {
-                            size_t  chunk = ( ind == SQL_NO_TOTAL ||
-                                              ind > static_cast<SQLLEN>( sizeof( char_buf ) - 1 ) )
-                                            ? sizeof( char_buf ) - 1
-                                            : static_cast<size_t>( ind );
-                            accum.append( reinterpret_cast<const char*>( char_buf ), chunk );
+                            size_t chunk =
+                                ( ind == SQL_NO_TOTAL ||
+                                  ind > static_cast<SQLLEN>( sizeof( char_buf ) - 1 ) )
+                                    ? sizeof( char_buf ) - 1
+                                    : static_cast<size_t>( ind );
+                            accum.append( reinterpret_cast<const char*>( char_buf ),
+                                          chunk );
                         }
 
                     } while( rc == SQL_SUCCESS_WITH_INFO );
 
                     {
-                        ArrowStringView  sv;
-                        sv.data       = accum.data();
+                        ArrowStringView sv;
+                        sv.data = accum.data();
                         sv.size_bytes = static_cast<int64_t>( accum.size() );
                         na_rc = ArrowArrayAppendString( array->children[col], sv );
                         if( na_rc != NANOARROW_OK )
                         {
-                            return( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
+                            return ( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
                         }
                     }
                     goto next_col;
@@ -798,18 +768,17 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
 
                 if( c_type == SQL_C_BINARY )
                 {
-                    std::vector<uint8_t>  accum;
-                    bool                  first = true;
+                    std::vector<uint8_t> accum;
+                    bool first = true;
 
                     do
                     {
-                        rc = SQLGetData(
-                                 hstmt_,
-                                 static_cast<SQLUSMALLINT>( col + 1 ),
-                                 SQL_C_BINARY,
-                                 bin_buf,
-                                 static_cast<SQLLEN>( sizeof( bin_buf ) ),
-                                 &ind );
+                        rc = SQLGetData( hstmt_,
+                                         static_cast<SQLUSMALLINT>( col + 1 ),
+                                         SQL_C_BINARY,
+                                         bin_buf,
+                                         static_cast<SQLLEN>( sizeof( bin_buf ) ),
+                                         &ind );
 
                         if( rc == SQL_NO_DATA )
                         {
@@ -817,11 +786,10 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                         }
                         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
                         {
-                            return( Db2MakeStatus(
-                                        ADBC_STATUS_IO,
-                                        SQL_HANDLE_STMT,
-                                        hstmt_,
-                                        DB2ADBC_MSG_LOB_READ_FAILED ) );
+                            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                                    SQL_HANDLE_STMT,
+                                                    hstmt_,
+                                                    DB2ADBC_MSG_LOB_READ_FAILED ) );
                         }
 
                         if( first && ind == SQL_NULL_DATA )
@@ -829,30 +797,31 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                             na_rc = ArrowArrayAppendNull( array->children[col], 1 );
                             if( na_rc != NANOARROW_OK )
                             {
-                                return( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
+                                return ( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
                             }
                             goto next_col;
                         }
                         first = false;
 
                         {
-                            size_t  chunk = ( ind == SQL_NO_TOTAL ||
-                                              ind > static_cast<SQLLEN>( sizeof( bin_buf ) ) )
-                                            ? sizeof( bin_buf )
-                                            : static_cast<size_t>( ind );
+                            size_t chunk =
+                                ( ind == SQL_NO_TOTAL ||
+                                  ind > static_cast<SQLLEN>( sizeof( bin_buf ) ) )
+                                    ? sizeof( bin_buf )
+                                    : static_cast<size_t>( ind );
                             accum.insert( accum.end(), bin_buf, bin_buf + chunk );
                         }
 
                     } while( rc == SQL_SUCCESS_WITH_INFO );
 
                     {
-                        ArrowBufferView  bv;
+                        ArrowBufferView bv;
                         bv.data.as_uint8 = accum.data();
-                        bv.size_bytes    = static_cast<int64_t>( accum.size() );
+                        bv.size_bytes = static_cast<int64_t>( accum.size() );
                         na_rc = ArrowArrayAppendBytes( array->children[col], bv );
                         if( na_rc != NANOARROW_OK )
                         {
-                            return( status::IO( DB2ADBC_MSG_APPEND_BYTES_FAILED ) );
+                            return ( status::IO( DB2ADBC_MSG_APPEND_BYTES_FAILED ) );
                         }
                     }
                     goto next_col;
@@ -860,18 +829,17 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
 
                 if( c_type == SQL_C_WCHAR )
                 {
-                    std::vector<SQLWCHAR>  waccum;
-                    bool                   first = true;
+                    std::vector<SQLWCHAR> waccum;
+                    bool first = true;
 
                     do
                     {
-                        rc = SQLGetData(
-                                 hstmt_,
-                                 static_cast<SQLUSMALLINT>( col + 1 ),
-                                 SQL_C_WCHAR,
-                                 wchar_chunk,
-                                 static_cast<SQLLEN>( sizeof( wchar_chunk ) ),
-                                 &ind );
+                        rc = SQLGetData( hstmt_,
+                                         static_cast<SQLUSMALLINT>( col + 1 ),
+                                         SQL_C_WCHAR,
+                                         wchar_chunk,
+                                         static_cast<SQLLEN>( sizeof( wchar_chunk ) ),
+                                         &ind );
 
                         if( rc == SQL_NO_DATA )
                         {
@@ -879,11 +847,10 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                         }
                         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
                         {
-                            return( Db2MakeStatus(
-                                        ADBC_STATUS_IO,
-                                        SQL_HANDLE_STMT,
-                                        hstmt_,
-                                        DB2ADBC_MSG_LOB_READ_FAILED ) );
+                            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                                    SQL_HANDLE_STMT,
+                                                    hstmt_,
+                                                    DB2ADBC_MSG_LOB_READ_FAILED ) );
                         }
 
                         if( first && ind == SQL_NULL_DATA )
@@ -891,29 +858,28 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                             na_rc = ArrowArrayAppendNull( array->children[col], 1 );
                             if( na_rc != NANOARROW_OK )
                             {
-                                return( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
+                                return ( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
                             }
                             goto next_col;
                         }
                         first = false;
 
                         {
-                            size_t  chunk_bytes =
+                            size_t chunk_bytes =
                                 ( ind == SQL_NO_TOTAL ||
-                                  ind > static_cast<SQLLEN>( sizeof( wchar_chunk )
-                                                             - sizeof( SQLWCHAR ) ) )
-                                ? sizeof( wchar_chunk ) - sizeof( SQLWCHAR )
-                                : static_cast<size_t>( ind );
-                            size_t  chunk_wchars = chunk_bytes / sizeof( SQLWCHAR );
-                            waccum.insert( waccum.end(),
-                                           wchar_chunk,
-                                           wchar_chunk + chunk_wchars );
+                                  ind > static_cast<SQLLEN>( sizeof( wchar_chunk ) -
+                                                             sizeof( SQLWCHAR ) ) )
+                                    ? sizeof( wchar_chunk ) - sizeof( SQLWCHAR )
+                                    : static_cast<size_t>( ind );
+                            size_t chunk_wchars = chunk_bytes / sizeof( SQLWCHAR );
+                            waccum.insert(
+                                waccum.end(), wchar_chunk, wchar_chunk + chunk_wchars );
                         }
 
                     } while( rc == SQL_SUCCESS_WITH_INFO );
 
                     {
-                        size_t  utf8_len = 0;
+                        size_t utf8_len = 0;
 
                         UNWRAP_STATUS( Db2Utf16LeToUtf8(
                             reinterpret_cast<const char16_t*>( waccum.data() ),
@@ -921,364 +887,347 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                             utf8_buf_,
                             utf8_len ) );
 
-                        ArrowStringView  sv;
-                        sv.data       = utf8_buf_.data();
+                        ArrowStringView sv;
+                        sv.data = utf8_buf_.data();
                         sv.size_bytes = static_cast<int64_t>( utf8_len );
 
                         na_rc = ArrowArrayAppendString( array->children[col], sv );
                         if( na_rc != NANOARROW_OK )
                         {
-                            return( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
+                            return ( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
                         }
                     }
                     goto next_col;
                 }
             }
 
-/*
- *  -----------------------------------------------------------------------
- *  Pre-bound column memory fetch (non-LOB).
- *  Read directly from cb.data and cb.indicator in memory.
- *  -----------------------------------------------------------------------
- */
+            /*
+             *  -----------------------------------------------------------------------
+             *  Pre-bound column memory fetch (non-LOB).
+             *  Read directly from cb.data and cb.indicator in memory.
+             *  -----------------------------------------------------------------------
+             */
             ind = cb.indicator[static_cast<size_t>( row )];
             {
-                uint8_t*  ptr = cb.data.data()
-                                + ( static_cast<size_t>( row )
-                                    * static_cast<size_t>( cb.element_size ) );
+                uint8_t* ptr =
+                    cb.data.data() + ( static_cast<size_t>( row ) *
+                                       static_cast<size_t>( cb.element_size ) );
 
                 if( ind == SQL_NULL_DATA )
                 {
                     na_rc = ArrowArrayAppendNull( array->children[col], 1 );
                     if( na_rc != NANOARROW_OK )
                     {
-                        return( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
+                        return ( status::IO( DB2ADBC_MSG_APPEND_NULL_FAILED ) );
                     }
                     goto next_col;
                 }
 
                 switch( c_type )
                 {
-                    case SQL_C_SHORT:
+                case SQL_C_SHORT:
+                {
+                    SQLSMALLINT val = *reinterpret_cast<SQLSMALLINT*>( ptr );
+                    na_rc = ArrowArrayAppendInt( array->children[col],
+                                                 static_cast<int64_t>( val ) );
+                    if( na_rc != NANOARROW_OK )
                     {
-                        SQLSMALLINT  val = *reinterpret_cast<SQLSMALLINT*>( ptr );
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( val ) );
-                        if( na_rc != NANOARROW_OK )
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_LONG:
+                {
+                    SQLINTEGER val = *reinterpret_cast<SQLINTEGER*>( ptr );
+                    na_rc = ArrowArrayAppendInt( array->children[col],
+                                                 static_cast<int64_t>( val ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_SBIGINT:
+                {
+                    SQLBIGINT val = *reinterpret_cast<SQLBIGINT*>( ptr );
+                    na_rc = ArrowArrayAppendInt( array->children[col],
+                                                 static_cast<int64_t>( val ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_FLOAT:
+                {
+                    SQLREAL val = *reinterpret_cast<SQLREAL*>( ptr );
+                    na_rc = ArrowArrayAppendDouble( array->children[col],
+                                                    static_cast<double>( val ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_DOUBLE_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_DOUBLE:
+                {
+                    SQLDOUBLE val = *reinterpret_cast<SQLDOUBLE*>( ptr );
+                    na_rc = ArrowArrayAppendDouble( array->children[col],
+                                                    static_cast<double>( val ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_DOUBLE_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_BIT:
+                {
+                    unsigned char val = *reinterpret_cast<unsigned char*>( ptr );
+                    na_rc = ArrowArrayAppendInt(
+                        array->children[col], static_cast<int64_t>( val != 0 ? 1 : 0 ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_BOOL_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_CHAR:
+                {
+                    size_t len = 0;
+                    if( ind == SQL_NTS || ind == SQL_NO_TOTAL )
+                    {
+                        len = strnlen( reinterpret_cast<const char*>( ptr ),
+                                       static_cast<size_t>( cb.element_size ) );
+                    }
+                    else if( ind >= 0 )
+                    {
+                        len = (std::min)( static_cast<size_t>( ind ),
+                                          static_cast<size_t>( cb.element_size - 1 ) );
+                    }
+                    ArrowStringView sv;
+                    sv.data = reinterpret_cast<const char*>( ptr );
+                    sv.size_bytes = static_cast<int64_t>( len );
+                    na_rc = ArrowArrayAppendString( array->children[col], sv );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
+                    }
+                    break;
+                }
+
+                case SQL_C_WCHAR:
+                {
+                    size_t w_chars = 0;
+                    if( ind == SQL_NTS || ind == SQL_NO_TOTAL )
+                    {
+                        const SQLWCHAR* wp = reinterpret_cast<const SQLWCHAR*>( ptr );
+                        while( *wp != 0 && ( static_cast<size_t>(
+                                                 reinterpret_cast<const uint8_t*>( wp ) -
+                                                 ptr ) < cb.element_size ) )
                         {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                            wp++;
                         }
-                        break;
+                        w_chars = static_cast<size_t>(
+                            wp - reinterpret_cast<const SQLWCHAR*>( ptr ) );
+                    }
+                    else if( ind >= 0 )
+                    {
+                        w_chars = static_cast<size_t>( ind ) / sizeof( SQLWCHAR );
                     }
 
-                    case SQL_C_LONG:
-                    {
-                        SQLINTEGER  val = *reinterpret_cast<SQLINTEGER*>( ptr );
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( val ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
-                        }
-                        break;
-                    }
+                    size_t utf8_len = 0;
 
-                    case SQL_C_SBIGINT:
-                    {
-                        SQLBIGINT  val = *reinterpret_cast<SQLBIGINT*>( ptr );
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( val ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
-                        }
-                        break;
-                    }
+                    UNWRAP_STATUS(
+                        Db2Utf16LeToUtf8( reinterpret_cast<const char16_t*>( ptr ),
+                                          w_chars,
+                                          utf8_buf_,
+                                          utf8_len ) );
 
-                    case SQL_C_FLOAT:
+                    ArrowStringView sv;
+                    sv.data = utf8_buf_.data();
+                    sv.size_bytes = static_cast<int64_t>( utf8_len );
+                    na_rc = ArrowArrayAppendString( array->children[col], sv );
+                    if( na_rc != NANOARROW_OK )
                     {
-                        SQLREAL  val = *reinterpret_cast<SQLREAL*>( ptr );
-                        na_rc = ArrowArrayAppendDouble(
-                                    array->children[col],
-                                    static_cast<double>( val ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_DOUBLE_FAILED ) );
-                        }
-                        break;
+                        return ( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
                     }
+                    break;
+                }
 
-                    case SQL_C_DOUBLE:
+                case SQL_C_BINARY:
+                {
+                    size_t len = 0;
+                    if( ind == SQL_NO_TOTAL )
                     {
-                        SQLDOUBLE  val = *reinterpret_cast<SQLDOUBLE*>( ptr );
-                        na_rc = ArrowArrayAppendDouble(
-                                    array->children[col],
-                                    static_cast<double>( val ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_DOUBLE_FAILED ) );
-                        }
-                        break;
+                        len = static_cast<size_t>( cb.element_size );
                     }
-
-                    case SQL_C_BIT:
+                    else if( ind >= 0 )
                     {
-                        unsigned char  val = *reinterpret_cast<unsigned char*>( ptr );
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( val != 0 ? 1 : 0 ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_BOOL_FAILED ) );
-                        }
-                        break;
+                        len = (std::min)( static_cast<size_t>( ind ),
+                                          static_cast<size_t>( cb.element_size ) );
                     }
-
-                    case SQL_C_CHAR:
+                    ArrowBufferView bv;
+                    bv.data.as_uint8 = ptr;
+                    bv.size_bytes = static_cast<int64_t>( len );
+                    na_rc = ArrowArrayAppendBytes( array->children[col], bv );
+                    if( na_rc != NANOARROW_OK )
                     {
-                        size_t  len = 0;
-                        if( ind == SQL_NTS || ind == SQL_NO_TOTAL )
-                        {
-                            len = strnlen(
-                                reinterpret_cast<const char*>( ptr ),
-                                static_cast<size_t>( cb.element_size ) );
-                        }
-                        else if( ind >= 0 )
-                        {
-                            len = ( std::min )(
-                                static_cast<size_t>( ind ),
-                                static_cast<size_t>( cb.element_size - 1 ) );
-                        }
-                        ArrowStringView  sv;
-                        sv.data       = reinterpret_cast<const char*>( ptr );
-                        sv.size_bytes = static_cast<int64_t>( len );
-                        na_rc = ArrowArrayAppendString( array->children[col], sv );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
-                        }
-                        break;
+                        return ( status::IO( DB2ADBC_MSG_APPEND_BYTES_FAILED ) );
                     }
+                    break;
+                }
 
-                    case SQL_C_WCHAR:
+                case SQL_C_TYPE_DATE:
+                {
+                    SQL_DATE_STRUCT* ds = reinterpret_cast<SQL_DATE_STRUCT*>( ptr );
+                    int32_t y = static_cast<int32_t>( ds->year );
+                    int32_t m = static_cast<int32_t>( ds->month );
+                    int32_t d = static_cast<int32_t>( ds->day );
+                    int32_t days = 0;
+                    int32_t yr = y - 1;
+
+                    days = DB2ADBC_DAYS_IN_YEAR * yr + yr / 4 - yr / 100 + yr / 400;
+
                     {
-                        size_t  w_chars = 0;
-                        if( ind == SQL_NTS || ind == SQL_NO_TOTAL )
+                        static const int s_month_days[13] = { 0,
+                                                              DB2ADBC_DAYS_IN_MONTH_1,
+                                                              DB2ADBC_DAYS_IN_MONTH_2,
+                                                              DB2ADBC_DAYS_IN_MONTH_3,
+                                                              DB2ADBC_DAYS_IN_MONTH_4,
+                                                              DB2ADBC_DAYS_IN_MONTH_5,
+                                                              DB2ADBC_DAYS_IN_MONTH_6,
+                                                              DB2ADBC_DAYS_IN_MONTH_7,
+                                                              DB2ADBC_DAYS_IN_MONTH_8,
+                                                              DB2ADBC_DAYS_IN_MONTH_9,
+                                                              DB2ADBC_DAYS_IN_MONTH_10,
+                                                              DB2ADBC_DAYS_IN_MONTH_11,
+                                                              DB2ADBC_DAYS_IN_MONTH_12 };
+                        int32_t leap =
+                            ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
+                        for( int32_t mi = 1; mi < m; mi++ )
                         {
-                            const SQLWCHAR*  wp = reinterpret_cast<const SQLWCHAR*>( ptr );
-                            while( *wp != 0 &&
-                                   ( static_cast<size_t>(
-                                         reinterpret_cast<const uint8_t*>( wp ) - ptr )
-                                     < cb.element_size ) )
+                            days += s_month_days[mi];
+                            if( mi == 2 )
                             {
-                                wp++;
-                            }
-                            w_chars = static_cast<size_t>(
-                                wp - reinterpret_cast<const SQLWCHAR*>( ptr ) );
-                        }
-                        else if( ind >= 0 )
-                        {
-                            w_chars = static_cast<size_t>( ind ) / sizeof( SQLWCHAR );
-                        }
-
-                        size_t  utf8_len = 0;
-
-                        UNWRAP_STATUS( Db2Utf16LeToUtf8(
-                            reinterpret_cast<const char16_t*>( ptr ),
-                            w_chars,
-                            utf8_buf_,
-                            utf8_len ) );
-
-                        ArrowStringView  sv;
-                        sv.data       = utf8_buf_.data();
-                        sv.size_bytes = static_cast<int64_t>( utf8_len );
-                        na_rc = ArrowArrayAppendString( array->children[col], sv );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_FAILED ) );
-                        }
-                        break;
-                    }
-
-                    case SQL_C_BINARY:
-                    {
-                        size_t  len = 0;
-                        if( ind == SQL_NO_TOTAL )
-                        {
-                            len = static_cast<size_t>( cb.element_size );
-                        }
-                        else if( ind >= 0 )
-                        {
-                            len = ( std::min )(
-                                static_cast<size_t>( ind ),
-                                static_cast<size_t>( cb.element_size ) );
-                        }
-                        ArrowBufferView  bv;
-                        bv.data.as_uint8 = ptr;
-                        bv.size_bytes    = static_cast<int64_t>( len );
-                        na_rc = ArrowArrayAppendBytes( array->children[col], bv );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_BYTES_FAILED ) );
-                        }
-                        break;
-                    }
-
-                    case SQL_C_TYPE_DATE:
-                    {
-                        SQL_DATE_STRUCT*  ds   = reinterpret_cast<SQL_DATE_STRUCT*>( ptr );
-                        int32_t           y    = static_cast<int32_t>( ds->year );
-                        int32_t           m    = static_cast<int32_t>( ds->month );
-                        int32_t           d    = static_cast<int32_t>( ds->day );
-                        int32_t           days = 0;
-                        int32_t           yr   = y - 1;
-
-                        days = DB2ADBC_DAYS_IN_YEAR * yr + yr / 4 - yr / 100 + yr / 400;
-
-                        {
-                            static const int s_month_days[13] = {
-                                0,
-                                DB2ADBC_DAYS_IN_MONTH_1,
-                                DB2ADBC_DAYS_IN_MONTH_2,
-                                DB2ADBC_DAYS_IN_MONTH_3,
-                                DB2ADBC_DAYS_IN_MONTH_4,
-                                DB2ADBC_DAYS_IN_MONTH_5,
-                                DB2ADBC_DAYS_IN_MONTH_6,
-                                DB2ADBC_DAYS_IN_MONTH_7,
-                                DB2ADBC_DAYS_IN_MONTH_8,
-                                DB2ADBC_DAYS_IN_MONTH_9,
-                                DB2ADBC_DAYS_IN_MONTH_10,
-                                DB2ADBC_DAYS_IN_MONTH_11,
-                                DB2ADBC_DAYS_IN_MONTH_12
-                            };
-                            int32_t  leap = ( ( y % 4 == 0 && y % 100 != 0 )
-                                              || y % 400 == 0 ) ? 1 : 0;
-                            for( int32_t mi = 1; mi < m; mi++ )
-                            {
-                                days += s_month_days[mi];
-                                if( mi == 2 )
-                                {
-                                    days += leap;
-                                }
+                                days += leap;
                             }
                         }
-
-                        days += d;
-                        days -= DB2ADBC_DAYS_BEFORE_EPOCH;
-
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( days ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
-                        }
-                        break;
                     }
 
-                    case SQL_C_TYPE_TIME:
-                    {
-                        SQL_TIME_STRUCT*  ts  = reinterpret_cast<SQL_TIME_STRUCT*>( ptr );
-                        int32_t           sec = static_cast<int32_t>( ts->hour )
-                                               * DB2ADBC_MINS_PER_HOUR
-                                               * DB2ADBC_SECS_PER_MIN
-                                               + static_cast<int32_t>( ts->minute )
-                                               * DB2ADBC_SECS_PER_MIN
-                                               + static_cast<int32_t>( ts->second );
+                    days += d;
+                    days -= DB2ADBC_DAYS_BEFORE_EPOCH;
 
-                        na_rc = ArrowArrayAppendInt(
-                                    array->children[col],
-                                    static_cast<int64_t>( sec ) );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
-                        }
-                        break;
+                    na_rc = ArrowArrayAppendInt( array->children[col],
+                                                 static_cast<int64_t>( days ) );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
                     }
+                    break;
+                }
 
-                    case SQL_C_TYPE_TIMESTAMP:
+                case SQL_C_TYPE_TIME:
+                {
+                    SQL_TIME_STRUCT* ts = reinterpret_cast<SQL_TIME_STRUCT*>( ptr );
+                    int32_t sec =
+                        static_cast<int32_t>( ts->hour ) * DB2ADBC_MINS_PER_HOUR *
+                            DB2ADBC_SECS_PER_MIN +
+                        static_cast<int32_t>( ts->minute ) * DB2ADBC_SECS_PER_MIN +
+                        static_cast<int32_t>( ts->second );
+
+                    na_rc = ArrowArrayAppendInt( array->children[col],
+                                                 static_cast<int64_t>( sec ) );
+                    if( na_rc != NANOARROW_OK )
                     {
-                        SQL_TIMESTAMP_STRUCT*  ts    = reinterpret_cast<SQL_TIMESTAMP_STRUCT*>( ptr );
-                        int32_t                y     = static_cast<int32_t>( ts->year );
-                        int32_t                m     = static_cast<int32_t>( ts->month );
-                        int32_t                d     = static_cast<int32_t>( ts->day );
-                        int64_t                days  = 0;
-                        int64_t                usecs = 0;
-                        int32_t                yr    = y - 1;
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                    }
+                    break;
+                }
 
-                        days = static_cast<int64_t>( DB2ADBC_DAYS_IN_YEAR * yr + yr / 4 - yr / 100 + yr / 400 );
+                case SQL_C_TYPE_TIMESTAMP:
+                {
+                    SQL_TIMESTAMP_STRUCT* ts =
+                        reinterpret_cast<SQL_TIMESTAMP_STRUCT*>( ptr );
+                    int32_t y = static_cast<int32_t>( ts->year );
+                    int32_t m = static_cast<int32_t>( ts->month );
+                    int32_t d = static_cast<int32_t>( ts->day );
+                    int64_t days = 0;
+                    int64_t usecs = 0;
+                    int32_t yr = y - 1;
 
+                    days = static_cast<int64_t>( DB2ADBC_DAYS_IN_YEAR * yr + yr / 4 -
+                                                 yr / 100 + yr / 400 );
+
+                    {
+                        static const int s_month_days[13] = { 0,
+                                                              DB2ADBC_DAYS_IN_MONTH_1,
+                                                              DB2ADBC_DAYS_IN_MONTH_2,
+                                                              DB2ADBC_DAYS_IN_MONTH_3,
+                                                              DB2ADBC_DAYS_IN_MONTH_4,
+                                                              DB2ADBC_DAYS_IN_MONTH_5,
+                                                              DB2ADBC_DAYS_IN_MONTH_6,
+                                                              DB2ADBC_DAYS_IN_MONTH_7,
+                                                              DB2ADBC_DAYS_IN_MONTH_8,
+                                                              DB2ADBC_DAYS_IN_MONTH_9,
+                                                              DB2ADBC_DAYS_IN_MONTH_10,
+                                                              DB2ADBC_DAYS_IN_MONTH_11,
+                                                              DB2ADBC_DAYS_IN_MONTH_12 };
+                        int32_t leap =
+                            ( ( y % 4 == 0 && y % 100 != 0 ) || y % 400 == 0 ) ? 1 : 0;
+                        for( int32_t mi = 1; mi < m; mi++ )
                         {
-                            static const int s_month_days[13] = {
-                                0,
-                                DB2ADBC_DAYS_IN_MONTH_1,
-                                DB2ADBC_DAYS_IN_MONTH_2,
-                                DB2ADBC_DAYS_IN_MONTH_3,
-                                DB2ADBC_DAYS_IN_MONTH_4,
-                                DB2ADBC_DAYS_IN_MONTH_5,
-                                DB2ADBC_DAYS_IN_MONTH_6,
-                                DB2ADBC_DAYS_IN_MONTH_7,
-                                DB2ADBC_DAYS_IN_MONTH_8,
-                                DB2ADBC_DAYS_IN_MONTH_9,
-                                DB2ADBC_DAYS_IN_MONTH_10,
-                                DB2ADBC_DAYS_IN_MONTH_11,
-                                DB2ADBC_DAYS_IN_MONTH_12
-                            };
-                            int32_t  leap = ( ( y % 4 == 0 && y % 100 != 0 )
-                                              || y % 400 == 0 ) ? 1 : 0;
-                            for( int32_t mi = 1; mi < m; mi++ )
+                            days += static_cast<int64_t>( s_month_days[mi] );
+                            if( mi == 2 )
                             {
-                                days += static_cast<int64_t>( s_month_days[mi] );
-                                if( mi == 2 )
-                                {
-                                    days += static_cast<int64_t>( leap );
-                                }
+                                days += static_cast<int64_t>( leap );
                             }
                         }
-
-                        days += static_cast<int64_t>( d );
-                        days -= static_cast<int64_t>( DB2ADBC_DAYS_BEFORE_EPOCH );
-
-                        usecs  = days
-                                 * static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY )
-                                 * static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR )
-                                 * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-                                 * DB2ADBC_USECS_PER_SEC;
-                        usecs += static_cast<int64_t>( ts->hour )
-                                 * static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR )
-                                 * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-                                 * DB2ADBC_USECS_PER_SEC;
-                        usecs += static_cast<int64_t>( ts->minute )
-                                 * static_cast<int64_t>( DB2ADBC_SECS_PER_MIN )
-                                 * DB2ADBC_USECS_PER_SEC;
-                        usecs += static_cast<int64_t>( ts->second )
-                                 * DB2ADBC_USECS_PER_SEC;
-                        usecs += static_cast<int64_t>( ts->fraction )
-                                 / DB2ADBC_NSECS_PER_USEC;
-
-                        na_rc = ArrowArrayAppendInt( array->children[col], usecs );
-                        if( na_rc != NANOARROW_OK )
-                        {
-                            return( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
-                        }
-                        break;
                     }
 
-                    default:
-                        return( status::IO( DB2ADBC_MSG_UNSUPPORTED_C_TYPE ) );
+                    days += static_cast<int64_t>( d );
+                    days -= static_cast<int64_t>( DB2ADBC_DAYS_BEFORE_EPOCH );
+
+                    usecs = days * static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY ) *
+                            static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
+                            static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
+                            DB2ADBC_USECS_PER_SEC;
+                    usecs += static_cast<int64_t>( ts->hour ) *
+                             static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
+                             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
+                             DB2ADBC_USECS_PER_SEC;
+                    usecs += static_cast<int64_t>( ts->minute ) *
+                             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
+                             DB2ADBC_USECS_PER_SEC;
+                    usecs += static_cast<int64_t>( ts->second ) * DB2ADBC_USECS_PER_SEC;
+                    usecs +=
+                        static_cast<int64_t>( ts->fraction ) / DB2ADBC_NSECS_PER_USEC;
+
+                    na_rc = ArrowArrayAppendInt( array->children[col], usecs );
+                    if( na_rc != NANOARROW_OK )
+                    {
+                        return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
+                    }
+                    break;
+                }
+
+                default:
+                    return ( status::IO( DB2ADBC_MSG_UNSUPPORTED_C_TYPE ) );
                 }
             }
 
-next_col:;
-        }  // end for( col )
-    }  // end for( row )
+        next_col:;
+        } // end for( col )
+    } // end for( row )
 
     array->length = static_cast<int64_t>( nrows );
 
-    return( Status::Ok() );
+    return ( Status::Ok() );
 }
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2

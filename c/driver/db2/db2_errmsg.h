@@ -24,13 +24,12 @@
 static const char DB2ADBC_MSG_ALLOC_CATALOG_STMT_FAILED[] =
     "[Db2] GetObjects: SQLAllocHandle(SQL_HANDLE_STMT) failed";
 
-static const char DB2ADBC_MSG_SQL_TABLES_FAILED[]          =
-    "[Db2] GetObjects: SQLTables failed";
+static const char DB2ADBC_MSG_SQL_TABLES_FAILED[] = "[Db2] GetObjects: SQLTables failed";
 
-static const char DB2ADBC_MSG_SQL_COLUMNS_FAILED[]         =
+static const char DB2ADBC_MSG_SQL_COLUMNS_FAILED[] =
     "[Db2] GetObjects: SQLColumns failed";
 
-static const char DB2ADBC_MSG_GET_DB_NAME_FAILED[]         =
+static const char DB2ADBC_MSG_GET_DB_NAME_FAILED[] =
     "[Db2] GetObjects: SQLGetInfo(SQL_DATABASE_NAME) failed";
 
 /*
@@ -39,8 +38,7 @@ static const char DB2ADBC_MSG_GET_DB_NAME_FAILED[]         =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_NO_DIAG[]              =
-    "[Db2] (no diagnostic record available)";
+static const char DB2ADBC_MSG_NO_DIAG[] = "[Db2] (no diagnostic record available)";
 
 /*
  * -----------------------------------------------------------------------
@@ -48,16 +46,16 @@ static const char DB2ADBC_MSG_NO_DIAG[]              =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_ALLOC_ENV_FAILED[]    =
+static const char DB2ADBC_MSG_ALLOC_ENV_FAILED[] =
     "[Db2] SQLAllocHandle(SQL_HANDLE_ENV) failed";
 
 static const char DB2ADBC_MSG_SET_ODBC_VER_FAILED[] =
     "[Db2] SQLSetEnvAttr(SQL_ATTR_ODBC_VERSION) failed";
 
-static const char DB2ADBC_MSG_FREE_ENV_FAILED[]     =
+static const char DB2ADBC_MSG_FREE_ENV_FAILED[] =
     "[Db2] SQLFreeHandle(SQL_HANDLE_ENV) failed";
 
-static const char DB2ADBC_MSG_OPT_URI_NOT_STRING[]  =
+static const char DB2ADBC_MSG_OPT_URI_NOT_STRING[] =
     "[Db2] Option 'uri' must be a string";
 
 /*
@@ -66,37 +64,33 @@ static const char DB2ADBC_MSG_OPT_URI_NOT_STRING[]  =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_INIT_NULL_PARENT[]    =
+static const char DB2ADBC_MSG_INIT_NULL_PARENT[] =
     "[Db2] InitImpl: parent database is null";
 
-static const char DB2ADBC_MSG_INIT_NULL_HENV[]      =
+static const char DB2ADBC_MSG_INIT_NULL_HENV[] =
     "[Db2] InitImpl: database not initialized (null SQLHENV)";
 
-static const char DB2ADBC_MSG_ALLOC_DBC_FAILED[]    =
+static const char DB2ADBC_MSG_ALLOC_DBC_FAILED[] =
     "[Db2] SQLAllocHandle(SQL_HANDLE_DBC) failed";
 
-static const char DB2ADBC_MSG_DRIVER_CONNECT_FAILED[] =
-    "[Db2] SQLDriverConnect failed";
+static const char DB2ADBC_MSG_DRIVER_CONNECT_FAILED[] = "[Db2] SQLDriverConnect failed";
 
-static const char DB2ADBC_MSG_FREE_DBC_FAILED[]     =
+static const char DB2ADBC_MSG_FREE_DBC_FAILED[] =
     "[Db2] SQLFreeHandle(SQL_HANDLE_DBC) failed";
 
-static const char DB2ADBC_MSG_CANCEL_NOT_CONNECTED[] =
-    "[Db2] CancelImpl: not connected";
+static const char DB2ADBC_MSG_CANCEL_NOT_CONNECTED[] = "[Db2] CancelImpl: not connected";
 
-static const char DB2ADBC_MSG_CANCEL_FAILED[]       =
+static const char DB2ADBC_MSG_CANCEL_FAILED[] =
     "[Db2] SQLCancelHandle(SQL_HANDLE_DBC) failed";
 
-static const char DB2ADBC_MSG_COMMIT_FAILED[]       =
-    "[Db2] SQLEndTran(SQL_COMMIT) failed";
+static const char DB2ADBC_MSG_COMMIT_FAILED[] = "[Db2] SQLEndTran(SQL_COMMIT) failed";
 
-static const char DB2ADBC_MSG_ROLLBACK_FAILED[]     =
-    "[Db2] SQLEndTran(SQL_ROLLBACK) failed";
+static const char DB2ADBC_MSG_ROLLBACK_FAILED[] = "[Db2] SQLEndTran(SQL_ROLLBACK) failed";
 
-static const char DB2ADBC_MSG_AUTOCOMMIT_BAD_VAL[]  =
+static const char DB2ADBC_MSG_AUTOCOMMIT_BAD_VAL[] =
     "[Db2] SQLSetConnectAttr(SQL_ATTR_AUTOCOMMIT) failed";
 
-static const char DB2ADBC_MSG_AUTOCOMMIT_BAD_OPT[]  =
+static const char DB2ADBC_MSG_AUTOCOMMIT_BAD_OPT[] =
     "[Db2] Option 'autocommit' must be 'true' or 'false'";
 
 /*
@@ -108,31 +102,26 @@ static const char DB2ADBC_MSG_AUTOCOMMIT_BAD_OPT[]  =
 static const char DB2ADBC_MSG_STMT_INIT_NULL_PARENT[] =
     "[Db2] Statement InitImpl: parent connection is null";
 
-static const char DB2ADBC_MSG_ALLOC_STMT_FAILED[]    =
+static const char DB2ADBC_MSG_ALLOC_STMT_FAILED[] =
     "[Db2] SQLAllocHandle(SQL_HANDLE_STMT) failed";
 
-static const char DB2ADBC_MSG_FREE_STMT_FAILED[]     =
+static const char DB2ADBC_MSG_FREE_STMT_FAILED[] =
     "[Db2] SQLFreeHandle(SQL_HANDLE_STMT) failed";
 
-static const char DB2ADBC_MSG_STMT_CANCEL_FAILED[]   =
-    "[Db2] SQLCancel(SQLHSTMT) failed";
+static const char DB2ADBC_MSG_STMT_CANCEL_FAILED[] = "[Db2] SQLCancel(SQLHSTMT) failed";
 
-static const char DB2ADBC_MSG_PREPARE_FAILED[]       =
-    "[Db2] SQLPrepare failed";
+static const char DB2ADBC_MSG_PREPARE_FAILED[] = "[Db2] SQLPrepare failed";
 
-static const char DB2ADBC_MSG_EXECUTE_FAILED[]       =
-    "[Db2] SQLExecute failed";
+static const char DB2ADBC_MSG_EXECUTE_FAILED[] = "[Db2] SQLExecute failed";
 
-static const char DB2ADBC_MSG_EXEC_DIRECT_FAILED[]   =
-    "[Db2] SQLExecDirect failed";
+static const char DB2ADBC_MSG_EXEC_DIRECT_FAILED[] = "[Db2] SQLExecDirect failed";
 
-static const char DB2ADBC_MSG_ROW_COUNT_FAILED[]     =
-    "[Db2] SQLRowCount failed";
+static const char DB2ADBC_MSG_ROW_COUNT_FAILED[] = "[Db2] SQLRowCount failed";
 
-static const char DB2ADBC_MSG_BATCH_ROWS_BAD_VAL[]   =
+static const char DB2ADBC_MSG_BATCH_ROWS_BAD_VAL[] =
     "[Db2] Option 'adbc.db2.query.batch_rows' must be a positive integer";
 
-static const char DB2ADBC_MSG_EXEC_QUERY_NOT_IMPL[]  =
+static const char DB2ADBC_MSG_EXEC_QUERY_NOT_IMPL[] =
     "[Db2] ExecuteQuery with result stream not yet implemented";
 
 /*
@@ -141,52 +130,43 @@ static const char DB2ADBC_MSG_EXEC_QUERY_NOT_IMPL[]  =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_NUM_COLS_FAILED[]      =
-    "[Db2] SQLNumResultCols failed";
+static const char DB2ADBC_MSG_NUM_COLS_FAILED[] = "[Db2] SQLNumResultCols failed";
 
-static const char DB2ADBC_MSG_DESCRIBE_COL_FAILED[]  =
-    "[Db2] SQLDescribeCol failed";
+static const char DB2ADBC_MSG_DESCRIBE_COL_FAILED[] = "[Db2] SQLDescribeCol failed";
 
-static const char DB2ADBC_MSG_SCHEMA_ALLOC_FAILED[]  =
+static const char DB2ADBC_MSG_SCHEMA_ALLOC_FAILED[] =
     "[Db2] ArrowSchema allocation failed";
 
-static const char DB2ADBC_MSG_ARRAY_INIT_FAILED[]    =
+static const char DB2ADBC_MSG_ARRAY_INIT_FAILED[] =
     "[Db2] ArrowArray initialisation failed";
 
-static const char DB2ADBC_MSG_FETCH_FAILED[]         =
-    "[Db2] SQLFetch failed";
+static const char DB2ADBC_MSG_FETCH_FAILED[] = "[Db2] SQLFetch failed";
 
-static const char DB2ADBC_MSG_BIND_COL_FAILED[]      =
-    "[Db2] SQLBindCol failed";
+static const char DB2ADBC_MSG_BIND_COL_FAILED[] = "[Db2] SQLBindCol failed";
 
-static const char DB2ADBC_MSG_SET_STMT_ATTR_FAILED[] =
-    "[Db2] SQLSetStmtAttr failed";
+static const char DB2ADBC_MSG_SET_STMT_ATTR_FAILED[] = "[Db2] SQLSetStmtAttr failed";
 
-static const char DB2ADBC_MSG_GET_DATA_FAILED[]      =
-    "[Db2] SQLGetData failed";
+static const char DB2ADBC_MSG_GET_DATA_FAILED[] = "[Db2] SQLGetData failed";
 
-static const char DB2ADBC_MSG_APPEND_FAILED[]        =
-    "[Db2] ArrowArrayAppendString failed";
+static const char DB2ADBC_MSG_APPEND_FAILED[] = "[Db2] ArrowArrayAppendString failed";
 
-static const char DB2ADBC_MSG_APPEND_NULL_FAILED[]   =
-    "[Db2] ArrowArrayAppendNull failed";
+static const char DB2ADBC_MSG_APPEND_NULL_FAILED[] = "[Db2] ArrowArrayAppendNull failed";
 
-static const char DB2ADBC_MSG_ARRAY_FINISH_FAILED[]  =
+static const char DB2ADBC_MSG_ARRAY_FINISH_FAILED[] =
     "[Db2] ArrowArrayFinishBuildingDefault failed";
 
-static const char DB2ADBC_MSG_UNSUPPORTED_C_TYPE[]   =
+static const char DB2ADBC_MSG_UNSUPPORTED_C_TYPE[] =
     "[Db2] FetchBatch: unsupported C type for column";
 
-static const char DB2ADBC_MSG_APPEND_INT_FAILED[]    =
-    "[Db2] ArrowArrayAppendInt failed";
+static const char DB2ADBC_MSG_APPEND_INT_FAILED[] = "[Db2] ArrowArrayAppendInt failed";
 
 static const char DB2ADBC_MSG_APPEND_DOUBLE_FAILED[] =
     "[Db2] ArrowArrayAppendDouble failed";
 
-static const char DB2ADBC_MSG_APPEND_BYTES_FAILED[]  =
+static const char DB2ADBC_MSG_APPEND_BYTES_FAILED[] =
     "[Db2] ArrowArrayAppendBytes failed";
 
-static const char DB2ADBC_MSG_APPEND_BOOL_FAILED[]   =
+static const char DB2ADBC_MSG_APPEND_BOOL_FAILED[] =
     "[Db2] ArrowArrayAppendInt (bool) failed";
 
 /*
@@ -201,7 +181,7 @@ static const char DB2ADBC_MSG_GET_TABLE_SCHEMA_STMT_FAILED[] =
 static const char DB2ADBC_MSG_GET_TABLE_SCHEMA_COLS_FAILED[] =
     "[Db2] GetTableSchema: SQLColumns failed";
 
-static const char DB2ADBC_MSG_GET_TABLE_SCHEMA_NOT_FOUND[]   =
+static const char DB2ADBC_MSG_GET_TABLE_SCHEMA_NOT_FOUND[] =
     "[Db2] GetTableSchema: table not found";
 
 static const char DB2ADBC_MSG_GET_TABLE_SCHEMA_ALLOC_FAILED[] =
@@ -222,10 +202,10 @@ static const char DB2ADBC_MSG_SCHEMA_DATETIME_FAILED[] =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_WCHAR_TRANSCODE_FAILED[]  =
+static const char DB2ADBC_MSG_WCHAR_TRANSCODE_FAILED[] =
     "[Db2] FetchBatch: invalid UTF-16LE data, cannot transcode to UTF-8";
 
-static const char DB2ADBC_MSG_LOB_READ_FAILED[]         =
+static const char DB2ADBC_MSG_LOB_READ_FAILED[] =
     "[Db2] FetchBatch: SQLGetData LOB streaming chunk read failed";
 
 /*
@@ -234,28 +214,25 @@ static const char DB2ADBC_MSG_LOB_READ_FAILED[]         =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_NUM_PARAMS_FAILED[]        =
-    "[Db2] SQLNumParams failed";
+static const char DB2ADBC_MSG_NUM_PARAMS_FAILED[] = "[Db2] SQLNumParams failed";
 
-static const char DB2ADBC_MSG_DESCRIBE_PARAM_FAILED[]    =
-    "[Db2] SQLDescribeParam failed";
+static const char DB2ADBC_MSG_DESCRIBE_PARAM_FAILED[] = "[Db2] SQLDescribeParam failed";
 
-static const char DB2ADBC_MSG_BIND_PARAM_FAILED[]        =
-    "[Db2] SQLBindParameter failed";
+static const char DB2ADBC_MSG_BIND_PARAM_FAILED[] = "[Db2] SQLBindParameter failed";
 
-static const char DB2ADBC_MSG_BIND_GET_SCHEMA_FAILED[]   =
+static const char DB2ADBC_MSG_BIND_GET_SCHEMA_FAILED[] =
     "[Db2] BindParameters: get_schema from bind stream failed";
 
-static const char DB2ADBC_MSG_BIND_GET_BATCH_FAILED[]    =
+static const char DB2ADBC_MSG_BIND_GET_BATCH_FAILED[] =
     "[Db2] BindParameters: get_next from bind stream failed";
 
-static const char DB2ADBC_MSG_BIND_UNSUPPORTED_TYPE[]    =
+static const char DB2ADBC_MSG_BIND_UNSUPPORTED_TYPE[] =
     "[Db2] BindParameters: unsupported Arrow type for parameter";
 
-static const char DB2ADBC_MSG_BIND_ARRAY_VIEW_FAILED[]   =
+static const char DB2ADBC_MSG_BIND_ARRAY_VIEW_FAILED[] =
     "[Db2] BindParameters: ArrowArrayViewInitFromSchema failed";
 
-static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[]    =
+static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[] =
     "[Db2] BindParameters: ArrowArrayViewSetArray failed";
 
 /*
@@ -264,25 +241,23 @@ static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[]    =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_DECIMAL_STR_FAILED[]       =
+static const char DB2ADBC_MSG_DECIMAL_STR_FAILED[] =
     "[Db2] BindOneRow: ArrowDecimalAppendStringToBuffer failed";
 
-static const char DB2ADBC_MSG_INGEST_NO_TABLE[]          =
+static const char DB2ADBC_MSG_INGEST_NO_TABLE[] =
     "[Db2] Ingest: target table name not set";
 
-static const char DB2ADBC_MSG_INGEST_TABLE_EXISTS[]      =
+static const char DB2ADBC_MSG_INGEST_TABLE_EXISTS[] =
     "[Db2] Ingest: table already exists (mode=create)";
 
-static const char DB2ADBC_MSG_INGEST_CREATE_FAILED[]     =
+static const char DB2ADBC_MSG_INGEST_CREATE_FAILED[] =
     "[Db2] Ingest: CREATE TABLE failed";
 
-static const char DB2ADBC_MSG_INGEST_INSERT_FAILED[]     =
-    "[Db2] Ingest: INSERT failed";
+static const char DB2ADBC_MSG_INGEST_INSERT_FAILED[] = "[Db2] Ingest: INSERT failed";
 
-static const char DB2ADBC_MSG_INGEST_DROP_FAILED[]       =
-    "[Db2] Ingest: DROP TABLE failed";
+static const char DB2ADBC_MSG_INGEST_DROP_FAILED[] = "[Db2] Ingest: DROP TABLE failed";
 
-static const char DB2ADBC_MSG_INGEST_NO_STREAM[]         =
+static const char DB2ADBC_MSG_INGEST_NO_STREAM[] =
     "[Db2] Ingest: no bind stream provided (call AdbcStatementBindStream first)";
 
 /*
@@ -291,16 +266,16 @@ static const char DB2ADBC_MSG_INGEST_NO_STREAM[]         =
  * -----------------------------------------------------------------------
  */
 
-static const char DB2ADBC_MSG_SSL_SECURITY_NOT_STRING[]   =
+static const char DB2ADBC_MSG_SSL_SECURITY_NOT_STRING[] =
     "[Db2] Option 'adbc.db2.ssl.security' must be a string";
 
 static const char DB2ADBC_MSG_SSL_KEYSTOREDB_NOT_STRING[] =
     "[Db2] Option 'adbc.db2.ssl.client_keystoredb' must be a string";
 
-static const char DB2ADBC_MSG_SSL_KEYSTASH_NOT_STRING[]   =
+static const char DB2ADBC_MSG_SSL_KEYSTASH_NOT_STRING[] =
     "[Db2] Option 'adbc.db2.ssl.client_keystash' must be a string";
 
 static const char DB2ADBC_MSG_SSL_SERVER_CERT_NOT_STRING[] =
     "[Db2] Option 'adbc.db2.ssl.server_certificate' must be a string";
 
-#endif  // ADBC_DRIVER_DB2_DB2_ERRMSG_H
+#endif // ADBC_DRIVER_DB2_DB2_ERRMSG_H

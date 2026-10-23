@@ -39,8 +39,7 @@ namespace status = adbc::driver::status;
 
 class Db2Statement : public adbc::driver::Statement<Db2Statement>
 {
-public:
-
+  public:
     [[maybe_unused]] constexpr static std::string_view kErrorPrefix = "[Db2]";
 
     Db2Statement();
@@ -59,14 +58,11 @@ public:
     Status PrepareImpl( QueryState& state );
 
     /// Executes an ad-hoc query; result streaming not yet implemented.
-    Result<int64_t> ExecuteQueryImpl(
-        QueryState& state,
-        struct ArrowArrayStream* out );
+    Result<int64_t> ExecuteQueryImpl( QueryState& state, struct ArrowArrayStream* out );
 
     /// Executes a prepared statement; result streaming not yet implemented.
-    Result<int64_t> ExecuteQueryImpl(
-        PreparedState& state,
-        struct ArrowArrayStream* out );
+    Result<int64_t> ExecuteQueryImpl( PreparedState& state,
+                                      struct ArrowArrayStream* out );
 
     /// Executes an ad-hoc DML statement; returns affected row count.
     Result<int64_t> ExecuteUpdateImpl( QueryState& state );
@@ -80,21 +76,16 @@ public:
     Result<int64_t> ExecuteIngestImpl( IngestState& state );
 
     /// Sets a statement option key/value.
-    Status SetOptionImpl(
-        std::string_view key,
-        Option value );
+    Status SetOptionImpl( std::string_view key, Option value );
 
     /// Returns the SQLHSTMT handle.
     SQLHSTMT GetHstmt() const;
 
     /// Returns an ArrowSchema describing the parameter types of a prepared statement.
     /// Uses SQLNumParams + SQLDescribeParam to discover parameter count and types.
-    Status GetParameterSchemaImpl(
-        PreparedState& state,
-        struct ArrowSchema* schema );
+    Status GetParameterSchemaImpl( PreparedState& state, struct ArrowSchema* schema );
 
-private:
-
+  private:
     /// Allocates hstmt_ if null.  Safe to call multiple times — a no-op if
     /// hstmt_ is already valid.  Called at the start of every Execute path to
     /// support re-execution after hstmt_ has been transferred to a result reader.
@@ -102,30 +93,29 @@ private:
 
     /// Binds one row from view (at index row_idx) to hstmt_ via SQLBindParameter.
     /// Keeps bound data alive in the bind_* storage members below.
-    Status BindOneRow(
-        struct ArrowSchema* schema,
-        struct ArrowArrayView* view,
-        int64_t row_idx );
+    Status BindOneRow( struct ArrowSchema* schema,
+                       struct ArrowArrayView* view,
+                       int64_t row_idx );
 
     /// Clears all bind storage buffers (call before each SQLExecute).
     void ClearBindBuffers();
 
-    Db2Connection*  connection_;   ///< non-owning; lifetime managed by AdbcConnection
-    SQLHSTMT        hstmt_;
-    int64_t         batch_rows_;
+    Db2Connection* connection_; ///< non-owning; lifetime managed by AdbcConnection
+    SQLHSTMT hstmt_;
+    int64_t batch_rows_;
 
     /*
      *  Bind storage — keep parameter data alive between SQLBindParameter and
      *  SQLExecute.  One slot per parameter column; cleared before each row.
      */
-    std::vector<SQLLEN>               bind_indicators_;
-    std::vector<std::string>          bind_str_bufs_;
-    std::vector<SQL_DATE_STRUCT>      bind_date_bufs_;
-    std::vector<SQL_TIME_STRUCT>      bind_time_bufs_;
+    std::vector<SQLLEN> bind_indicators_;
+    std::vector<std::string> bind_str_bufs_;
+    std::vector<SQL_DATE_STRUCT> bind_date_bufs_;
+    std::vector<SQL_TIME_STRUCT> bind_time_bufs_;
     std::vector<SQL_TIMESTAMP_STRUCT> bind_ts_bufs_;
 
-};  // end class Db2Statement
+}; // end class Db2Statement
 
-}  // end namespace adbc::db2
+} // end namespace adbc::db2
 
-#endif  // ADBC_DRIVER_DB2_STATEMENT_H
+#endif // ADBC_DRIVER_DB2_STATEMENT_H
