@@ -52,5 +52,4 @@ c/vendor/nanoarrow/CMakeLists.txt
 c/vendor/nanoarrow/nanoarrow.c
 c/vendor/nanoarrow/nanoarrow.h
 c/vendor/nanoarrow/nanoarrow.hpp
-c/vendor/simdutf/CMakeLists.txt
 c/version.rc.in

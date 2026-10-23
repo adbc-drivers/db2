@@ -94,9 +94,30 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# Vendored: simdutf (UTF-16LE to UTF-8 transcoding; replaces libiconv)
+# simdutf (UTF-16LE to UTF-8 transcoding; replaces libiconv)
 # ---------------------------------------------------------------------------
-add_subdirectory(vendor/simdutf)
+find_package(simdutf)
+if(NOT simdutf_FOUND)
+  message(STATUS "Building simdutf from source via FetchContent")
+  set(SIMDUTF_TESTS
+      OFF
+      CACHE BOOL "" FORCE)
+  set(SIMDUTF_BENCHMARKS
+      OFF
+      CACHE BOOL "" FORCE)
+  set(SIMDUTF_TOOLS
+      OFF
+      CACHE BOOL "" FORCE)
+  set(SIMDUTF_FUZZERS
+      OFF
+      CACHE BOOL "" FORCE)
+  include(FetchContent)
+  fetchcontent_declare(simdutf
+                       URL https://github.com/simdutf/simdutf/archive/refs/tags/v9.3.2.tar.gz
+                       URL_HASH SHA256=d92a0a4ce216dcebf18af20fed7ea7279fa535683f790fdaeed39827a234f567
+                       DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  fetchcontent_makeavailable(simdutf)
+endif()
 
 # ---------------------------------------------------------------------------
 # Driver support libraries

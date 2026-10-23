@@ -22,7 +22,7 @@
 
 #include "db2_constants.h"
 #include "db2_errmsg.h"
-#include "simdutf/simdutf.h"
+#include "simdutf.h"
 
 namespace adbc::db2
 {
