@@ -16,58 +16,64 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Print IBM Db2 CLI environment variables for GitHub Actions ($GITHUB_ENV).
-# The ibm_db wheel bundles clidriver plus ibm_db.libs (libxml2, liblzma, ...);
-# both must be on the linker and runtime library path.
-
+# Print shell-quoted exports for standalone clidriver or an ibm_db wheel.
 set -euo pipefail
 
-# Resolve the correct python3: prefer the conda env's interpreter (set by
-# both "conda activate" and "conda run") over whatever "python3" resolves to
-# on PATH (which may be the system Python and lack ibm_db).
-_PYTHON3="${CONDA_PREFIX:+${CONDA_PREFIX}/bin/python3}"
-if [ -z "${_PYTHON3}" ] || [ ! -x "${_PYTHON3}" ]; then
-  _PYTHON3="python3"
-fi
-
-eval "$("${_PYTHON3}" <<'PY'
-import importlib
+if [[ -z "${IBM_DB_HOME:-}" ]]; then
+  python_executable="${CONDA_PREFIX:+${CONDA_PREFIX}/bin/python}"
+  if [[ -z "$python_executable" || ! -x "$python_executable" ]]; then
+    python_executable=python3
+  fi
+  discovered="$("$python_executable" - <<'PYTHON'
+import importlib.util
 import pathlib
+import shlex
 import site
 
-ibm = pathlib.Path(importlib.import_module("ibm_db").__file__).resolve().parent
-clidriver = None
-candidates = [ibm / "clidriver", ibm.parent / "clidriver"]
-try:
-    for sp_str in site.getsitepackages():
-        candidates.append(pathlib.Path(sp_str) / "clidriver")
-except Exception:
-    pass
-
-for c in candidates:
-    if c.is_dir() and ((c / "include" / "sqlcli1.h").is_file() or (c / "lib").is_dir()):
-        clidriver = c
+spec = importlib.util.find_spec("ibm_db")
+candidates = []
+if spec is not None and spec.origin:
+    package_dir = pathlib.Path(spec.origin).resolve().parent
+    candidates.extend([package_dir / "clidriver", package_dir.parent / "clidriver"])
+candidates.extend(pathlib.Path(directory) / "clidriver" for directory in site.getsitepackages())
+for candidate in candidates:
+    if (candidate / "include" / "sqlcli1.h").is_file():
+        extras = candidate.parent / "ibm_db.libs"
+        print("IBM_DB_HOME=" + shlex.quote(candidate.as_posix()))
+        print("IBM_DB_LIBS=" + shlex.quote((extras if extras.is_dir() else candidate / "lib").as_posix()))
         break
-
-if clidriver is None:
-    clidriver = ibm.parent / "clidriver" if (ibm.parent / "clidriver").is_dir() else ibm / "clidriver"
-
-libs = ibm.parent / "ibm_db.libs" if (ibm.parent / "ibm_db.libs").is_dir() else clidriver / "lib"
-print(f"IBM_DB_HOME={clidriver.as_posix()}")
-print(f"IBM_DB_LIBS={libs.as_posix()}")
-PY
+else:
+    raise SystemExit("Set IBM_DB_HOME or acquire clidriver with ci/scripts/acquire-clidriver.sh")
+PYTHON
 )"
-
-echo "export IBM_DB_HOME=\"${IBM_DB_HOME}\""
-echo "export IBM_DB_LIBS=\"${IBM_DB_LIBS}\""
-
-_lib_path="${IBM_DB_HOME}/lib:${IBM_DB_LIBS}"
-if [ "$(uname -s)" = "Darwin" ]; then
-  echo "export DYLD_LIBRARY_PATH=\"${_lib_path}:${DYLD_LIBRARY_PATH:-}\""
-  echo "export LDFLAGS=\"-Wl,-rpath,${IBM_DB_HOME}/lib -Wl,-rpath,${IBM_DB_LIBS} -L${IBM_DB_HOME}/lib -L${IBM_DB_LIBS} ${LDFLAGS:-}\""
-elif [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* || "$(uname -s)" == CYGWIN* ]]; then
-  echo "export PATH=\"${IBM_DB_HOME}/bin:${IBM_DB_HOME}/lib:${PATH:-}\""
-else
-  echo "export LD_LIBRARY_PATH=\"${_lib_path}:${LD_LIBRARY_PATH:-}\""
-  echo "export LDFLAGS=\"-Wl,-rpath-link,${IBM_DB_HOME}/lib -Wl,-rpath-link,${IBM_DB_LIBS} ${LDFLAGS:-}\""
+  eval "$discovered"
 fi
+
+if command -v cygpath >/dev/null 2>&1; then
+  IBM_DB_HOME="$(cygpath -u "$IBM_DB_HOME")"
+fi
+if [[ -z "${IBM_DB_LIBS:-}" && -d "${IBM_DB_HOME}/../ibm_db.libs" ]]; then
+  IBM_DB_LIBS="$(cd "${IBM_DB_HOME}/../ibm_db.libs" && pwd)"
+fi
+IBM_DB_LIBS="${IBM_DB_LIBS:-${IBM_DB_HOME}/lib}"
+if [[ ! -f "${IBM_DB_HOME}/include/sqlcli1.h" ]]; then
+  printf 'missing clidriver headers in %s\n' "$IBM_DB_HOME" >&2
+  exit 1
+fi
+printf 'export IBM_DB_HOME=%q\n' "$IBM_DB_HOME"
+printf 'export IBM_DB_LIBS=%q\n' "$IBM_DB_LIBS"
+library_path="${IBM_DB_HOME}/lib:${IBM_DB_LIBS}"
+case "$(uname -s)" in
+  Darwin)
+    printf 'export DYLD_LIBRARY_PATH=%q\n' "${library_path}${DYLD_LIBRARY_PATH:+:${DYLD_LIBRARY_PATH}}"
+    ;;
+  MINGW*|MSYS*|CYGWIN*)
+    printf 'export PATH=%q\n' "${IBM_DB_HOME}/bin:${IBM_DB_HOME}/lib:${PATH}"
+    # CMake and native Windows executables need a native path.
+    printf 'export IBM_DB_HOME=%q\n' "$(cygpath -m "$IBM_DB_HOME")"
+    printf 'export IBM_DB_LIBS=%q\n' "$(cygpath -m "$IBM_DB_LIBS")"
+    ;;
+  *)
+    printf 'export LD_LIBRARY_PATH=%q\n' "${library_path}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    ;;
+esac

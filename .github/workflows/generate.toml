@@ -1,0 +1,38 @@
+# Copyright (c) 2026 ADBC Drivers Contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#         http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#:schema https://raw.githubusercontent.com/adbc-drivers/dev/refs/heads/main/schema/generate-schema.json
+
+driver = "db2"
+private = false
+
+[lang.script]
+subdir = "."
+exclude-platforms = ["linux_arm64"]
+
+[lang.script.test]
+service-name = "db2-test"
+
+# The existing C++ validation suite runs in ci/scripts/test.sh.
+# Onboarding to the shared Python validation suite is a separate task.
+[lang.script.validation]
+skip = true
+
+[validation.extra-dependencies]
+cmake = ">=3.18,<4"
+ninja = "*"
+
+[validation.extra-pypi-dependencies]
+adbc-driver-manager = ">=1.0.0"
+pyarrow = ">=14.0.1"

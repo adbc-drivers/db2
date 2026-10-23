@@ -257,21 +257,107 @@ Pass these options in `db_kwargs` or `conn_kwargs`:
 
 ### 1. Build C++ Native Driver
 
+Install [Pixi](https://pixi.sh), a C++17 compiler, and Docker (for live tests
+and manylinux release builds). On Linux, install `libxml2` and `libpam0g`;
+on Windows, install Visual Studio C++ tools and set `VCPKG_ROOT` to a vcpkg
+installation (the build installs static libiconv through vcpkg).
+
 ```bash
-# Configure with CMake & Ninja
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
+pixi run make
+bash ci/scripts/run-local-tests.sh unit
+
+# Start Db2, then run all C++ tests against it.
+docker compose up --detach --wait db2-test
+bash ci/scripts/run-local-tests.sh all
+docker compose down --volumes
+```
+
+The build acquires IBM clidriver v12.1.0 and caches it under `build/clidriver/`.
+Set `IBM_DB_HOME` to use an existing SDK, or `CLIDRIVER_VERSION` to select another
+versioned IBM download. Supported targets are Linux x64, macOS ARM64, and
+Windows x64; IBM does not provide a matching Linux ARM64 clidriver archive.
+Clidriver is required at runtime and is not bundled in native driver packages.
+
+The shared library is placed in `build/libadbc_driver_db2.so` (`.dylib` on
+macOS, `.dll` on Windows). CMake trees are separated by build mode and target.
+The local runner supports `unit`, `validate` (C++ ADBC validation), `cpp`/`all`
+(all C++ suites), and `build`. Live tests use the Compose credentials by default;
+set `ADBC_DB2_TEST_URI` to use another database. Existing `DB2_USE_SSL` and
+`DB2_SSL_CERT` options remain available.
+
+For native package builds and checks on Linux:
+
+```bash
+pixi run adbc-make run --always-execute check CI=true
+```
+
+This runs the release build in the manylinux container. To initialize the SDK
+runtime environment in a Bash shell:
+
+```bash
+export IBM_DB_HOME="$(ci/scripts/acquire-clidriver.sh linux amd64)"
+eval "$(ci/scripts/ibm-db-env.sh)"
+```
+
+#### Build directly with CMake
+
+You can also build without Pixi. Install CMake 3.18 or newer, Ninja, a C++17
+compiler, and the platform dependencies listed above. Run these commands from
+the repository root in Bash (Linux x64 shown; use `macos arm64` for Apple Silicon):
+
+```bash
+# Alternatively, set IBM_DB_HOME to an existing clidriver installation.
+export IBM_DB_HOME="$(ci/scripts/acquire-clidriver.sh linux amd64)"
+eval "$(ci/scripts/ibm-db-env.sh)"
+
+cmake -S . -B build/cmake -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
   -DADBC_BUILD_SHARED=ON \
   -DADBC_BUILD_STATIC=ON \
   -DADBC_BUILD_TESTS=ON \
-  -DADBC_BUILD_BENCHMARKS=ON
+  -DADBC_TEST_LINKAGE=static \
+  -DADBC_BUILD_BENCHMARKS=OFF
+cmake --build build/cmake --parallel 2
 
-# Compile
-cmake --build build
-
-# Run unit tests (offline, no Db2 instance required)
-ctest --test-dir build -R "Db2TypeMappingTest.*|Db2DateUtilTest.*" --output-on-failure
+# Offline unit tests only; the anchored label excludes live tests.
+ctest --test-dir build/cmake -L '^driver-db2$' --output-on-failure
 ```
+
+Tests link the static library so they can access internal driver helpers.
+CMake downloads GoogleTest if it is not already installed. The shared driver
+is in `build/cmake/c/driver/db2/`; this build does not copy it to `build/`.
+For a release build without tests, use `-DCMAKE_BUILD_TYPE=Release`,
+`-DADBC_BUILD_TESTS=OFF`, and `-DADBC_BUILD_STATIC=OFF`, and omit
+`-DADBC_TEST_LINKAGE=static`.
+
+On Windows, use Git Bash and acquire `windows amd64`. Install
+`libiconv:x64-windows-static-md` with vcpkg, replace `-G Ninja` with `-A x64`,
+and add `-DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"`
+and `-DVCPKG_TARGET_TRIPLET=x64-windows-static-md` to the configure command.
+Pass `--config Debug` to the build command and `--build-config Debug` to CTest;
+the DLL is under `build/cmake/c/driver/db2/Debug/`.
+
+To run the integration and C++ validation suites on Linux:
+
+```bash
+docker compose up --detach --wait db2-test
+export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP'
+ctest --test-dir build/cmake -L '^driver-db2-(integration|validation)$' --output-on-failure
+docker compose down --volumes
+```
+
+### Workflow maintenance
+
+Edit `.github/workflows/generate.toml` and `adbc-make.toml`, then regenerate:
+
+```bash
+uvx --from git+https://github.com/adbc-drivers/dev adbc-gen-workflow generate "$(pwd)"
+```
+
+Check in the generated workflows, `pixi.toml`, and `pixi.lock`. Generated tests
+run offline on all supported platforms and live tests on Linux. The shared
+Python validation suite is not configured yet; its generated job is disabled.
+Python wheel Packaging and Release remain separate workflows.
 
 ### 2. Build Python Wheel
 

@@ -14,34 +14,33 @@ The native C++ driver implementation lives in `c/driver/db2/` and the Python pac
 All C/C++ source lives under `c/`. CMake minimum version is 3.18.
 
 ```bash
-# Set IBM_DB_HOME from pip install ibm_db
-eval "$(bash ci/scripts/ibm-db-env.sh)"
-
-# Configure
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DADBC_BUILD_SHARED=ON \
-  -DADBC_BUILD_TESTS=ON
-
-# Build
-cmake --build build
-
-# Run all Db2 driver tests
-ctest --test-dir build -L driver-db2 --output-on-failure
-
-# Run a specific test by name
-ctest --test-dir build -R <test_name_regex> --output-on-failure
+pixi run make
+bash ci/scripts/run-local-tests.sh unit      # C++ unit tests (no live Db2)
+bash ci/scripts/run-local-tests.sh validate  # C++ ADBC validation (needs Db2)
+bash ci/scripts/run-local-tests.sh cpp       # Full C++ suite (needs Db2)
+bash ci/scripts/run-local-tests.sh all       # Full C++ suite (needs Db2)
+bash ci/scripts/run-local-tests.sh build     # Configure + build tests only
 ```
 
-**Or use the local runner script:**
+The runner builds through `adbc-make` before testing. Clidriver is downloaded
+and cached under `build/clidriver/`, unless `IBM_DB_HOME` is already set.
+CMake build directories are `build/ci-{test|release}-{platform}-{arch}`.
+
+**Plain CMake build (without Pixi, Linux x64):**
 
 ```bash
-bash ci/scripts/run-local-tests.sh unit      # C++ unit tests (no live Db2)
-bash ci/scripts/run-local-tests.sh validate  # ADBC validation suite (needs Db2)
-bash ci/scripts/run-local-tests.sh cpp       # Full ctest suite (needs Db2)
-bash ci/scripts/run-local-tests.sh all       # unit + validate + cpp
-bash ci/scripts/run-local-tests.sh build     # configure + build only
+export IBM_DB_HOME="$(ci/scripts/acquire-clidriver.sh linux amd64)"
+eval "$(ci/scripts/ibm-db-env.sh)"
+cmake -S . -B build/cmake -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DADBC_BUILD_SHARED=ON -DADBC_BUILD_STATIC=ON \
+  -DADBC_BUILD_TESTS=ON -DADBC_TEST_LINKAGE=static \
+  -DADBC_BUILD_BENCHMARKS=OFF
+cmake --build build/cmake --parallel 2
+ctest --test-dir build/cmake -L '^driver-db2$' --output-on-failure
 ```
+
+See README.md for macOS/Windows adjustments and live CTest commands.
 
 **Start a local Db2 instance (Docker):**
 
@@ -87,7 +86,7 @@ Key standards for C++ code in `c/driver/db2/`:
 
 ## Db2 Driver Specifics
 
-- Db2 CLI headers + `libdb2` come from `pip install ibm_db` → `clidriver/`
+- Db2 CLI headers and libraries come from `ci/scripts/acquire-clidriver.sh`; an existing `IBM_DB_HOME` or `ibm_db` installation is also supported.
 - Set environment: `eval "$(bash ci/scripts/ibm-db-env.sh)"`
 - Test connection string env var: `ADBC_DB2_TEST_URI`
 - Integration tests require a running Db2 instance — start with `docker compose up --wait --detach db2-test`
