@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0b1] - Unreleased
 
 ### Changed
+- **Breaking:** Renamed custom option keys from `adbc.db2.*` to `db2.*`: `db2.ssl.security`, `db2.ssl.client_keystoredb`, `db2.ssl.client_keystash`, `db2.ssl.server_certificate`, and `db2.query.batch_rows`. The old spellings are no longer accepted. Python `DatabaseOptions` member names are unchanged and now resolve to the new keys.
 - **Python package renamed** to avoid clashing with the existing `adbc-driver-db2` package on PyPI, which also installs the import name `adbc_driver_db2`:
   - PyPI name: `adbc-driver-ibm-db2`
   - Import name: `adbc_driver_ibm_db2`

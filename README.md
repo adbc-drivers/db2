@@ -166,10 +166,10 @@ Pass these options in `db_kwargs` or `conn_kwargs`:
 |-----|----------|-------------|
 | `uri` | `DatabaseOptions.URI` | **Required.** Db2 CLI DSN connection string (`DATABASE=...;HOSTNAME=...;PORT=...`) |
 | `adbc.connection.autocommit` | `Option.AUTOCOMMIT` | Set autocommit mode (`"true"` or `"false"`) |
-| `adbc.db2.ssl.security` | `DatabaseOptions.SSL_SECURITY` | Set to `"SSL"` for TLS/SSL connections |
-| `adbc.db2.ssl.server_certificate` | `DatabaseOptions.SSL_SERVER_CERT` | Path to server ARM certificate (`.arm`) |
-| `adbc.db2.ssl.client_keystoredb` | `DatabaseOptions.SSL_CLIENT_KEYSTOREDB` | Path to GSKit client keystore (`.kdb`) |
-| `adbc.db2.ssl.client_keystash` | `DatabaseOptions.SSL_CLIENT_KEYSTASH` | Path to GSKit keystore password stash file (`.sth`) |
+| `db2.ssl.security` | `DatabaseOptions.SSL_SECURITY` | Set to `"SSL"` for TLS/SSL connections |
+| `db2.ssl.server_certificate` | `DatabaseOptions.SSL_SERVER_CERT` | Path to server ARM certificate (`.arm`) |
+| `db2.ssl.client_keystoredb` | `DatabaseOptions.SSL_CLIENT_KEYSTOREDB` | Path to GSKit client keystore (`.kdb`) |
+| `db2.ssl.client_keystash` | `DatabaseOptions.SSL_CLIENT_KEYSTASH` | Path to GSKit keystore password stash file (`.sth`) |
 
 ---
 
@@ -249,7 +249,7 @@ Pass these options in `db_kwargs` or `conn_kwargs`:
 | `SQL0204N / Table not found` | Check schema qualification or exact case (Db2 identifiers default to uppercase unless quoted). |
 | `Cannot locate libadbc_driver_db2` | Install the driver wheel or set `export ADBC_DB2_DRIVER=/path/to/libadbc_driver_db2.dylib`. |
 | `IBM Db2 CLI headers or library not found` | Install `pip install ibm_db` to supply `clidriver` or set `IBM_DB_HOME`. |
-| `SSL Handshake / Certificate failed` | Set `adbc.db2.ssl.server_certificate` pointing to your `.arm` file or provide `client_keystoredb`. |
+| `SSL Handshake / Certificate failed` | Set `db2.ssl.server_certificate` pointing to your `.arm` file or provide `client_keystoredb`. |
 
 ---
 

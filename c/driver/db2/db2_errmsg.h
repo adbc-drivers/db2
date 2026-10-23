@@ -119,7 +119,7 @@ static const char DB2ADBC_MSG_EXEC_DIRECT_FAILED[] = "[Db2] SQLExecDirect failed
 static const char DB2ADBC_MSG_ROW_COUNT_FAILED[] = "[Db2] SQLRowCount failed";
 
 static const char DB2ADBC_MSG_BATCH_ROWS_BAD_VAL[] =
-    "[Db2] Option 'adbc.db2.query.batch_rows' must be a positive integer";
+    "[Db2] Option 'db2.query.batch_rows' must be a positive integer";
 
 static const char DB2ADBC_MSG_EXEC_QUERY_NOT_IMPL[] =
     "[Db2] ExecuteQuery with result stream not yet implemented";
@@ -267,15 +267,15 @@ static const char DB2ADBC_MSG_INGEST_NO_STREAM[] =
  */
 
 static const char DB2ADBC_MSG_SSL_SECURITY_NOT_STRING[] =
-    "[Db2] Option 'adbc.db2.ssl.security' must be a string";
+    "[Db2] Option 'db2.ssl.security' must be a string";
 
 static const char DB2ADBC_MSG_SSL_KEYSTOREDB_NOT_STRING[] =
-    "[Db2] Option 'adbc.db2.ssl.client_keystoredb' must be a string";
+    "[Db2] Option 'db2.ssl.client_keystoredb' must be a string";
 
 static const char DB2ADBC_MSG_SSL_KEYSTASH_NOT_STRING[] =
-    "[Db2] Option 'adbc.db2.ssl.client_keystash' must be a string";
+    "[Db2] Option 'db2.ssl.client_keystash' must be a string";
 
 static const char DB2ADBC_MSG_SSL_SERVER_CERT_NOT_STRING[] =
-    "[Db2] Option 'adbc.db2.ssl.server_certificate' must be a string";
+    "[Db2] Option 'db2.ssl.server_certificate' must be a string";
 
 #endif // ADBC_DRIVER_DB2_DB2_ERRMSG_H
