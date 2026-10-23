@@ -354,7 +354,7 @@ uvx --from git+https://github.com/adbc-drivers/dev adbc-gen-workflow generate "$
 
 Check in the generated workflows, `pixi.toml`, and `pixi.lock`. Generated tests
 run offline on all supported platforms and live tests on Linux. The shared
-Python validation suite is not configured yet; its generated job is disabled.
+Python validation suite runs on Linux; see [validation setup](validation/README.md).
 Python wheel Packaging and Release remain separate workflows.
 
 ### 2. Build Python Wheel
