@@ -241,7 +241,8 @@ if(ADBC_BUILD_TESTS)
                 SOURCES
                 db2_unit_test.cc
                 EXTRA_LINK_LIBS
-                ${UNIT_TEST_LINK_LIBS})
+                ${UNIT_TEST_LINK_LIBS}
+                simdutf::simdutf)
   target_compile_features(adbc-driver-db2-test PRIVATE cxx_std_17)
   target_include_directories(adbc-driver-db2-test SYSTEM
                              PRIVATE ${REPOSITORY_ROOT}/c/
