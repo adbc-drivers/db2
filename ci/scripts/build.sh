@@ -54,15 +54,7 @@ if [[ "$tests" == ON ]]; then
   extra_args+=(-DADBC_TEST_LINKAGE=static)
 fi
 if [[ "$platform" == windows ]]; then
-  vcpkg_root="${VCPKG_ROOT:-${VCPKG_INSTALLATION_ROOT:-}}"
-  if [[ -z "$vcpkg_root" ]]; then
-    printf 'set VCPKG_ROOT to a vcpkg installation for Windows libiconv\n' >&2
-    exit 1
-  fi
-  vcpkg_root="$(cygpath -u "$vcpkg_root")"
-  "$vcpkg_root/vcpkg.exe" install libiconv:x64-windows-static-md
-  extra_args+=("-DCMAKE_TOOLCHAIN_FILE=${vcpkg_root}/scripts/buildsystems/vcpkg.cmake"
-    -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -A x64)
+  extra_args+=(-A x64)
 else
   extra_args+=(-G Ninja)
   if [[ "$platform" == macos ]]; then

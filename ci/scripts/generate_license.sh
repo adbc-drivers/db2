@@ -18,3 +18,5 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cat "${repo_root}/license.tpl" "${repo_root}/LICENSE.txt" "${repo_root}/NOTICE.txt"
 printf '\nBundled fmt library:\n\n'
 cat "${repo_root}/c/vendor/fmt/LICENSE"
+printf '\nBundled simdutf library:\n\n'
+cat "${repo_root}/c/vendor/simdutf/LICENSE-APACHE" "${repo_root}/c/vendor/simdutf/LICENSE-MIT"

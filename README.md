@@ -259,8 +259,8 @@ Pass these options in `db_kwargs` or `conn_kwargs`:
 
 Install [Pixi](https://pixi.sh), a C++17 compiler, and Docker (for live tests
 and manylinux release builds). On Linux, install `libxml2` and `libpam0g`;
-on Windows, install Visual Studio C++ tools and set `VCPKG_ROOT` to a vcpkg
-installation (the build installs static libiconv through vcpkg).
+on Windows, install Visual Studio C++ tools. UTF-16 conversion uses the
+vendored simdutf library on all platforms.
 
 ```bash
 pixi run make
@@ -330,10 +330,8 @@ For a release build without tests, use `-DCMAKE_BUILD_TYPE=Release`,
 `-DADBC_BUILD_TESTS=OFF`, and `-DADBC_BUILD_STATIC=OFF`, and omit
 `-DADBC_TEST_LINKAGE=static`.
 
-On Windows, use Git Bash and acquire `windows amd64`. Install
-`libiconv:x64-windows-static-md` with vcpkg, replace `-G Ninja` with `-A x64`,
-and add `-DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"`
-and `-DVCPKG_TARGET_TRIPLET=x64-windows-static-md` to the configure command.
+On Windows, use Git Bash and acquire `windows amd64`. Replace `-G Ninja`
+with `-A x64`; Visual Studio 2026 requires CMake 4.2 or newer.
 Pass `--config Debug` to the build command and `--build-config Debug` to CTest;
 the DLL is under `build/cmake/c/driver/db2/Debug/`.
 
