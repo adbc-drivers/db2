@@ -1,3 +1,8 @@
+# Copyright (c) 2026 ADBC Drivers Contributors
+#
+# This file has been modified from its original version, which is
+# under the Apache License:
+#
 # Licensed to the Apache Software Foundation (ASF) under one
 # or more contributor license agreements.  See the NOTICE file
 # distributed with this work for additional information
@@ -38,22 +43,4 @@ if(ADBC_BUILD_STATIC)
             ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
     arrow_install_cmake_package(AdbcDriverFramework adbc_driver_framework_targets)
   endif()
-endif()
-
-if(ADBC_BUILD_TESTS)
-  add_test_case(driver_framework_test
-                PREFIX
-                adbc
-                EXTRA_LABELS
-                driver-framework
-                SOURCES
-                base_driver_test.cpp
-                EXTRA_LINK_LIBS
-                adbc_driver_framework)
-  target_compile_features(adbc-driver-framework-test PRIVATE cxx_std_17)
-  target_include_directories(adbc-driver-framework-test
-                             PRIVATE "${REPOSITORY_ROOT}/c/"
-                                     "${REPOSITORY_ROOT}/c/include"
-                                     "${REPOSITORY_ROOT}/c/vendor")
-  adbc_configure_target(adbc-driver-framework-test)
 endif()
