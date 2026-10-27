@@ -15,6 +15,7 @@
 #include "connection.h"
 
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -289,6 +290,137 @@ Status Db2Connection::SetOptionImpl( std::string_view key, Option value )
     }
 
     return ( Base::SetOptionImpl( key, std::move( value ) ) );
+}
+
+/**************************************************************************
+ *  Function Name = Db2Connection::GetOption
+ *  Descriptive Name = Read connection option
+ *  Function = Reads catalog, schema, and autocommit from the live CLI handle.
+ *  Input = key — option key string
+ *  Output = None
+ *  Return Values = Option value, or Status with CLI diagnostics on error
+ **************************************************************************/
+Result<Option> Db2Connection::GetOption( std::string_view key )
+{
+    if( key == ADBC_CONNECTION_OPTION_AUTOCOMMIT )
+    {
+        if( hdbc_ == SQL_NULL_HDBC )
+        {
+            return ( status::InvalidState(
+                "[Db2] GetOption: connection is not initialized" ) );
+        }
+        SQLUINTEGER value = SQL_AUTOCOMMIT_ON;
+        SQLRETURN rc = SQLGetConnectAttr(
+            hdbc_, SQL_ATTR_AUTOCOMMIT, &value, sizeof( value ), nullptr );
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                    SQL_HANDLE_DBC,
+                                    hdbc_,
+                                    "[Db2] GetOption: read autocommit failed" ) );
+        }
+        return ( Option( value == SQL_AUTOCOMMIT_ON ? ADBC_OPTION_VALUE_ENABLED
+                                                    : ADBC_OPTION_VALUE_DISABLED ) );
+    }
+
+    else if( key == ADBC_CONNECTION_OPTION_CURRENT_DB_SCHEMA )
+    {
+        if( hdbc_ == SQL_NULL_HDBC )
+        {
+            return ( status::InvalidState(
+                "[Db2] GetOption: connection is not initialized" ) );
+        }
+        /* SQL_ATTR_CURRENT_SCHEMA can be empty when no explicit schema was set.
+         * Query the special register to obtain the effective server value. */
+        SQLHSTMT stmt = SQL_NULL_HSTMT;
+        SQLRETURN rc = SQLAllocHandle( SQL_HANDLE_STMT, hdbc_, &stmt );
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                    SQL_HANDLE_DBC,
+                                    hdbc_,
+                                    "[Db2] GetOption: allocate schema query failed" ) );
+        }
+        SQLCHAR query[] = "VALUES CURRENT SCHEMA";
+        rc = SQLExecDirect( stmt, query, SQL_NTS );
+        if( rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO )
+        {
+            rc = SQLFetch( stmt );
+        }
+        std::string schema_name;
+        Status read_status;
+        if( rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO )
+        {
+            do
+            {
+                SQLCHAR buffer[DB2ADBC_INFO_BUF_LEN] = { 0 };
+                SQLLEN length = 0;
+                rc = SQLGetData( stmt, 1, SQL_C_CHAR, buffer, sizeof( buffer ), &length );
+                if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+                {
+                    break;
+                }
+                if( length == SQL_NULL_DATA )
+                {
+                    read_status = status::IO( "[Db2] GetOption: current schema is NULL" );
+                    break;
+                }
+                schema_name.append( reinterpret_cast<const char*>( buffer ) );
+            } while( rc == SQL_SUCCESS_WITH_INFO );
+        }
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            read_status = Db2MakeStatus( ADBC_STATUS_IO,
+                                         SQL_HANDLE_STMT,
+                                         stmt,
+                                         "[Db2] GetOption: read current schema failed" );
+        }
+        SQLFreeHandle( SQL_HANDLE_STMT, stmt );
+        UNWRAP_STATUS( read_status );
+        return ( Option( std::move( schema_name ) ) );
+    }
+
+    else if( key == ADBC_CONNECTION_OPTION_CURRENT_CATALOG )
+    {
+        if( hdbc_ == SQL_NULL_HDBC )
+        {
+            return ( status::InvalidState(
+                "[Db2] GetOption: connection is not initialized" ) );
+        }
+        std::vector<SQLCHAR> buffer( DB2ADBC_INFO_BUF_LEN );
+        for( ;; )
+        {
+            SQLSMALLINT length = 0;
+            SQLRETURN rc = SQLGetInfo( hdbc_,
+                                       SQL_DATABASE_NAME,
+                                       buffer.data(),
+                                       static_cast<SQLSMALLINT>( buffer.size() ),
+                                       &length );
+            if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+            {
+                return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                        SQL_HANDLE_DBC,
+                                        hdbc_,
+                                        "[Db2] GetOption: read catalog failed" ) );
+            }
+            if( length < 0 || length == std::numeric_limits<SQLSMALLINT>::max() )
+            {
+                return (
+                    status::IO( "[Db2] GetOption: invalid catalog length from CLI" ) );
+            }
+            if( static_cast<size_t>( length ) >= buffer.size() )
+            {
+                buffer.resize( static_cast<size_t>( length ) + 1 );
+                continue;
+            }
+            return ( Option( std::string( reinterpret_cast<const char*>( buffer.data() ),
+                                          static_cast<size_t>( length ) ) ) );
+        }
+    }
+    else
+    {
+        return ( Base::GetOption( key ) );
+    }
 }
 
 /**************************************************************************

@@ -72,6 +72,9 @@ class Db2Connection : public adbc::driver::BaseConnection<Db2Connection>
     /// Handles ADBC_CONNECTION_OPTION_AUTOCOMMIT; delegates others to base.
     Status SetOptionImpl( std::string_view key, Option value );
 
+    /// Reads current catalog, schema, and autocommit from the connection.
+    Result<Option> GetOption( std::string_view key ) override;
+
     /// Returns the hardcoded list of Db2 table types.
     Status GetTableTypesImpl( struct ArrowArrayStream* out );
 
