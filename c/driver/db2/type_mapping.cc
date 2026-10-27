@@ -166,6 +166,7 @@ ArrowType SqlTypeToArrowType( SQLSMALLINT sql_type )
          *  Boolean type.
          */
 
+    case SQL_BIT:
     case SQL_BOOLEAN:
     {
         return ( NANOARROW_TYPE_BOOL );
@@ -301,6 +302,7 @@ SQLSMALLINT SqlTypeToCType( SQLSMALLINT sql_type )
          *  Boolean type.
          */
 
+    case SQL_BIT:
     case SQL_BOOLEAN:
     {
         return ( SQL_C_BIT );
