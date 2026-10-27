@@ -246,9 +246,11 @@ void ConnectionTest::TestMetadataGetInfo()
     for( uint32_t info_code : {
              ADBC_INFO_DRIVER_NAME,
              ADBC_INFO_DRIVER_VERSION,
+             ADBC_INFO_DRIVER_ARROW_VERSION,
              ADBC_INFO_DRIVER_ADBC_VERSION,
              ADBC_INFO_VENDOR_NAME,
              ADBC_INFO_VENDOR_VERSION,
+             ADBC_INFO_VENDOR_ARROW_VERSION,
          } )
     {
         SCOPED_TRACE( "info_code = " + std::to_string( info_code ) );

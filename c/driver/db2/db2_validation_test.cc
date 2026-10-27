@@ -434,6 +434,11 @@ class Db2Quirks : public adbc_validation::DriverQuirks
         {
             return ( std::string( "0.0.1" ) );
         }
+        case ADBC_INFO_DRIVER_ARROW_VERSION:
+        case ADBC_INFO_VENDOR_ARROW_VERSION:
+        {
+            return ( std::string( "v" NANOARROW_VERSION ) );
+        }
         case ADBC_INFO_VENDOR_NAME:
         {
             return ( std::string( "DB2" ) );
