@@ -91,7 +91,7 @@
  *  Used by Db2ResultReader::FetchBatch to convert SQL_DATE_STRUCT,
  *  SQL_TIME_STRUCT and SQL_TIMESTAMP_STRUCT to the integer values
  *  Arrow DATE32 (days since Unix epoch), TIME32 (seconds of day) and
- *  TIMESTAMP (microseconds since Unix epoch) require.
+ *  TIMESTAMP (ticks in the selected unit since Unix epoch) require.
  */
 
 /*  Proleptic Gregorian ordinal of the Unix epoch (1970-01-01).

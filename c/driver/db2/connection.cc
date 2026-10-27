@@ -499,6 +499,8 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
     SQLLEN col_name_ind = 0;
     SQLLEN data_type_ind = 0;
     SQLLEN nullable_ind = 0;
+    SQLSMALLINT decimal_digits = 0;
+    SQLLEN decimal_digits_ind = 0;
     int col_count = 0;
     ArrowError na_error;
     int na_rc = 0;
@@ -562,7 +564,7 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
     }
 
     /*
-     *  Bind column 4 (COLUMN_NAME), column 5 (DATA_TYPE), column 11 (NULLABLE).
+     *  Bind COLUMN_NAME, DATA_TYPE, DECIMAL_DIGITS, and NULLABLE.
      */
 
     SQLBindCol( hstmt,
@@ -584,15 +586,33 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
                 static_cast<SQLLEN>( sizeof( nullable ) ),
                 &nullable_ind );
 
+    rc = SQLBindCol( hstmt,
+                     9,
+                     SQL_C_SHORT,
+                     &decimal_digits,
+                     static_cast<SQLLEN>( sizeof( decimal_digits ) ),
+                     &decimal_digits_ind );
+    if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+    {
+        Status err = Db2MakeStatus( ADBC_STATUS_IO,
+                                    SQL_HANDLE_STMT,
+                                    hstmt,
+                                    "Could not bind SQLColumns.DECIMAL_DIGITS" );
+        SQLFreeHandle( SQL_HANDLE_STMT, hstmt );
+        return ( err );
+    }
+
     /*
      *  First pass: count the columns so we can allocate the schema children.
-     *  Store (name, data_type, nullable) tuples in a vector for the second pass.
+     *  Store (name, data_type, decimal_digits, nullable) tuples in a vector for the
+     * second pass.
      */
 
     struct ColMeta
     {
         std::string name;
         SQLSMALLINT data_type;
+        SQLSMALLINT decimal_digits;
         SQLSMALLINT nullable;
     };
 
@@ -620,6 +640,7 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
                       ? std::string( reinterpret_cast<char*>( col_name_buf ) )
                       : std::string();
         cm.data_type = ( data_type_ind != SQL_NULL_DATA ) ? data_type : SQL_UNKNOWN_TYPE;
+        cm.decimal_digits = decimal_digits_ind == SQL_NULL_DATA ? -1 : decimal_digits;
         cm.nullable = ( nullable_ind != SQL_NULL_DATA )
                           ? nullable
                           : static_cast<SQLSMALLINT>( SQL_NULLABLE_UNKNOWN );
@@ -668,10 +689,14 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
          */
         if( arrow_type == NANOARROW_TYPE_TIMESTAMP )
         {
-            na_rc = ArrowSchemaSetTypeDateTime( out->children[i],
-                                                NANOARROW_TYPE_TIMESTAMP,
-                                                NANOARROW_TIME_UNIT_MICRO,
-                                                nullptr );
+            auto unit = TimestampUnit( cm.decimal_digits );
+            if( !unit.has_value() )
+            {
+                out->release( out );
+                return ( std::move( unit ).status() );
+            }
+            na_rc = ArrowSchemaSetTypeDateTime(
+                out->children[i], NANOARROW_TYPE_TIMESTAMP, unit.value(), nullptr );
             if( na_rc != NANOARROW_OK )
             {
                 return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );

@@ -16,6 +16,7 @@
 #define ADBC_DRIVER_DB2_TYPE_MAPPING_H
 
 #include "db2_odbc.h"
+#include "driver/framework/status.h"
 #include "nanoarrow/nanoarrow.h"
 
 namespace adbc::db2
@@ -45,6 +46,9 @@ SQLSMALLINT SqlTypeToCType( SQLSMALLINT sql_type );
 ///
 /// Returns a pointer to a static string literal — never NULL.
 const char* ArrowTypeToDdlType( ArrowType arrow_type );
+
+/* Map supported Db2 timestamp precision to a lossless Arrow time unit. */
+adbc::driver::Result<ArrowTimeUnit> TimestampUnit( SQLSMALLINT precision );
 
 } // end namespace adbc::db2
 

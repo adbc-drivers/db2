@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -264,10 +265,25 @@ Status Db2ResultReader::Inspect()
          */
         if( arrow_type == NANOARROW_TYPE_TIMESTAMP )
         {
-            na_rc = ArrowSchemaSetTypeDateTime( schema_.children[i],
-                                                NANOARROW_TYPE_TIMESTAMP,
-                                                NANOARROW_TIME_UNIT_MICRO,
-                                                nullptr );
+            ArrowTimeUnit unit;
+            UNWRAP_RESULT( unit, TimestampUnit( decimal_dig ) );
+            switch( unit )
+            {
+            case NANOARROW_TIME_UNIT_SECOND:
+                cb.timestamp_ticks_per_second = 1;
+                break;
+            case NANOARROW_TIME_UNIT_MILLI:
+                cb.timestamp_ticks_per_second = 1000;
+                break;
+            case NANOARROW_TIME_UNIT_MICRO:
+                cb.timestamp_ticks_per_second = 1000000;
+                break;
+            case NANOARROW_TIME_UNIT_NANO:
+                cb.timestamp_ticks_per_second = 1000000000;
+                break;
+            }
+            na_rc = ArrowSchemaSetTypeDateTime(
+                schema_.children[i], NANOARROW_TYPE_TIMESTAMP, unit, nullptr );
             if( na_rc != NANOARROW_OK )
             {
                 return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );
@@ -461,9 +477,15 @@ int Db2ResultReader::GetNext( struct ArrowArrayStream* stream, struct ArrowArray
     Status fetch_status = self->FetchBatch( out );
     if( !fetch_status.ok() )
     {
-        self->last_error_ = DB2ADBC_MSG_FETCH_FAILED;
+        AdbcError error = ADBC_ERROR_INIT;
+        AdbcStatusCode code = fetch_status.ToAdbc( &error );
+        self->last_error_ = error.message ? error.message : DB2ADBC_MSG_FETCH_FAILED;
+        if( error.release )
+        {
+            error.release( &error );
+        }
         ArrowArrayRelease( out );
-        return ( EIO );
+        return ( code == ADBC_STATUS_INVALID_ARGUMENT ? EINVAL : EIO );
     }
 
     /*
@@ -1158,7 +1180,6 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                     int32_t m = static_cast<int32_t>( ts->month );
                     int32_t d = static_cast<int32_t>( ts->day );
                     int64_t days = 0;
-                    int64_t usecs = 0;
                     int32_t yr = y - 1;
 
                     days = static_cast<int64_t>( DB2ADBC_DAYS_IN_YEAR * yr + yr / 4 -
@@ -1193,22 +1214,38 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
                     days += static_cast<int64_t>( d );
                     days -= static_cast<int64_t>( DB2ADBC_DAYS_BEFORE_EPOCH );
 
-                    usecs = days * static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY ) *
-                            static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
-                            static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
-                            DB2ADBC_USECS_PER_SEC;
-                    usecs += static_cast<int64_t>( ts->hour ) *
-                             static_cast<int64_t>( DB2ADBC_MINS_PER_HOUR ) *
-                             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
-                             DB2ADBC_USECS_PER_SEC;
-                    usecs += static_cast<int64_t>( ts->minute ) *
-                             static_cast<int64_t>( DB2ADBC_SECS_PER_MIN ) *
-                             DB2ADBC_USECS_PER_SEC;
-                    usecs += static_cast<int64_t>( ts->second ) * DB2ADBC_USECS_PER_SEC;
-                    usecs +=
-                        static_cast<int64_t>( ts->fraction ) / DB2ADBC_NSECS_PER_USEC;
-
-                    na_rc = ArrowArrayAppendInt( array->children[col], usecs );
+                    int64_t seconds =
+                        days * 86400 + ts->hour * 3600 + ts->minute * 60 + ts->second;
+                    const int64_t scale = cb.timestamp_ticks_per_second;
+                    int64_t fraction = ts->fraction / ( 1000000000 / scale );
+                    /* For negative epochs, move one second into the fraction
+                     * before multiplying. This permits INT64_MIN even when
+                     * the start of its containing second is out of range. */
+                    if( seconds < 0 )
+                    {
+                        seconds++;
+                        fraction -= scale;
+                    }
+                    const int64_t minimum = std::numeric_limits<int64_t>::min();
+                    const int64_t maximum = std::numeric_limits<int64_t>::max();
+                    if( seconds < minimum / scale || seconds > maximum / scale )
+                    {
+                        return ( Status::InvalidArgument(
+                            "Db2 timestamp is outside the Arrow int64 range at ",
+                            scale,
+                            " ticks per second" ) );
+                    }
+                    int64_t ticks = seconds * scale;
+                    if( ( fraction < 0 && ticks < minimum - fraction ) ||
+                        ( fraction > 0 && ticks > maximum - fraction ) )
+                    {
+                        return ( Status::InvalidArgument(
+                            "Db2 timestamp is outside the Arrow int64 range at ",
+                            scale,
+                            " ticks per second" ) );
+                    }
+                    ticks += fraction;
+                    na_rc = ArrowArrayAppendInt( array->children[col], ticks );
                     if( na_rc != NANOARROW_OK )
                     {
                         return ( status::IO( DB2ADBC_MSG_APPEND_INT_FAILED ) );
