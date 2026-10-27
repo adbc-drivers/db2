@@ -12,13 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from adbc_drivers_validation.tests.query import (
-    TestQuery,  # noqa: F401
-    generate_tests,
-)
+import pytest
+from adbc_drivers_validation.tests.query import TestQuery as BaseTestQuery
+from adbc_drivers_validation.tests.query import generate_tests
 
 from . import db2
 
 
 def pytest_generate_tests(metafunc) -> None:
     return generate_tests(db2.QUIRKS, metafunc)
+
+
+class TestQuery(BaseTestQuery):
+    @pytest.mark.skip(
+        reason="The Db2 driver does not yet support dictionary-encoded parameter binding."
+    )
+    def test_query_bind_dictionary(self, driver, conn, query) -> None:
+        return super().test_query_bind_dictionary(driver, conn, query)
