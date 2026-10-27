@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
@@ -76,16 +76,15 @@ jobs:
 
       - name: Install packaging dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install build wheel scikit-build-core ninja ibm_db pyarrow adbc-driver-manager
+          python -m pip install --upgrade pip setuptools wheel
+          pip install build ninja ibm_db pyarrow adbc-driver-manager
+
+      - name: Build Native C++ Driver (CMake)
+        run: |
+          cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DADBC_BUILD_SHARED=ON
+          cmake --build build-native
 
       - name: Build Python Wheel
-        env:
-          # On Windows, lingering MSBuild worker nodes keep the temporary build
-          # directory locked, so cleanup fails with PermissionError even though
-          # the wheel was built.  Disable node reuse and build in a fixed dir.
-          MSBUILDDISABLENODEREUSE: "1"
-          SKBUILD_BUILD_DIR: build-skbuild
         run: |
           python -m build --wheel --no-isolation python/ -o dist/
 
