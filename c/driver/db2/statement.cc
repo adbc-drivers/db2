@@ -113,6 +113,50 @@ void DaysToDate( int64_t days,
 }
 
 /**************************************************************************
+ *  Function Name = TimeToCli
+ *  Descriptive Name = Convert Arrow time ticks to a Db2 CLI time
+ *  Function = Validates the original time of day, then truncates fractional
+ *             seconds to match Db2 TIME precision.
+ *  Input = value — time ticks since midnight
+ *          unit — Arrow time unit
+ *  Output = out — CLI time with whole-second precision
+ *  Return Values = Status::Ok() or InvalidArgument for an invalid time
+ **************************************************************************/
+Status TimeToCli( int64_t value, ArrowTimeUnit unit, SQL_TIME_STRUCT* out )
+{
+    int64_t ticks_per_second;
+    switch( unit )
+    {
+    case NANOARROW_TIME_UNIT_SECOND:
+        ticks_per_second = 1;
+        break;
+    case NANOARROW_TIME_UNIT_MILLI:
+        ticks_per_second = 1000;
+        break;
+    case NANOARROW_TIME_UNIT_MICRO:
+        ticks_per_second = 1000000;
+        break;
+    case NANOARROW_TIME_UNIT_NANO:
+        ticks_per_second = 1000000000;
+        break;
+    default:
+        return ( Status::InvalidArgument( "Unsupported Arrow time unit" ) );
+    }
+
+    if( value < 0 || value >= DB2ADBC_SECS_PER_DAY * ticks_per_second )
+    {
+        return ( Status::InvalidArgument( "Time must be within [00:00:00, 24:00:00)" ) );
+    }
+
+    const int64_t seconds = value / ticks_per_second;
+    out->hour = static_cast<SQLUSMALLINT>( seconds / DB2ADBC_SECS_PER_HOUR );
+    out->minute = static_cast<SQLUSMALLINT>( ( seconds % DB2ADBC_SECS_PER_HOUR ) /
+                                             DB2ADBC_SECS_PER_MIN );
+    out->second = static_cast<SQLUSMALLINT>( seconds % DB2ADBC_SECS_PER_MIN );
+    return ( Status::Ok() );
+}
+
+/**************************************************************************
  *  Convert an Arrow timestamp unit to its decimal precision and tick rate.
  **************************************************************************/
 int TimestampPrecision( ArrowTimeUnit unit )
@@ -1222,12 +1266,14 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
 
             /*
              *  Temporal values use integer storage. Dispatch by logical type so
-             *  timestamps retain their input units during ingestion.
+             *  times and timestamps retain their input units during ingestion.
              */
 
             if( ArrowSchemaViewInit( &col_view, stream_schema.children[col], &col_err ) ==
                     NANOARROW_OK &&
                 ( col_view.type == NANOARROW_TYPE_DATE32 ||
+                  col_view.type == NANOARROW_TYPE_TIME32 ||
+                  col_view.type == NANOARROW_TYPE_TIME64 ||
                   col_view.type == NANOARROW_TYPE_TIMESTAMP ) )
             {
                 arr_type = col_view.type;
@@ -1469,6 +1515,7 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
             }
 
             case NANOARROW_TYPE_TIME32:
+            case NANOARROW_TYPE_TIME64:
             {
                 size_t stride = sizeof( SQL_TIME_STRUCT );
                 data_bufs[c_idx].resize( static_cast<size_t>( nrows * stride ), 0 );
@@ -1485,14 +1532,19 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                     }
                     else
                     {
-                        int64_t sec = ArrowArrayViewGetIntUnsafe(
-                            child, static_cast<int64_t>( r ) );
-                        buf[r].hour =
-                            static_cast<SQLUSMALLINT>( sec / DB2ADBC_SECS_PER_HOUR );
-                        buf[r].minute = static_cast<SQLUSMALLINT>(
-                            ( sec % DB2ADBC_SECS_PER_HOUR ) / DB2ADBC_SECS_PER_MIN );
-                        buf[r].second =
-                            static_cast<SQLUSMALLINT>( sec % DB2ADBC_SECS_PER_MIN );
+                        Status conversion =
+                            TimeToCli( ArrowArrayViewGetIntUnsafe(
+                                           child, static_cast<int64_t>( r ) ),
+                                       col_view.time_unit,
+                                       &buf[r] );
+                        if( !conversion.ok() )
+                        {
+                            SQLFreeStmt( hstmt_, SQL_RESET_PARAMS );
+                            ArrowArrayViewReset( &stream_view );
+                            stream_array.release( &stream_array );
+                            stream_schema.release( &stream_schema );
+                            return ( conversion );
+                        }
                         indicators[c_idx][static_cast<size_t>( r )] =
                             DB2ADBC_PARAM_TIME_BUF_LEN;
                     }
@@ -1960,8 +2012,8 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
         /*
          *  Use the LOGICAL Arrow type (from the schema format string) rather than
          *  the STORAGE type from ArrowArrayView.  Logical and storage types differ
-         *  for DATE32, TIME32, and TIMESTAMP — they all store as INT32/INT64
-         *  (storage_type) even though their logical type is DATE32/TIME32/TIMESTAMP.
+         *  for DATE32, TIME32, TIME64, and TIMESTAMP — they store as INT32/INT64
+         *  (storage_type) rather than their logical temporal type.
          */
 
         ArrowSchemaView schema_view;
@@ -2030,6 +2082,7 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
                 break;
             }
             case NANOARROW_TYPE_TIME32:
+            case NANOARROW_TYPE_TIME64:
             {
                 null_c_type = SQL_C_TYPE_TIME;
                 null_sql_type = SQL_TYPE_TIME;
@@ -2309,19 +2362,11 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
         }
 
         case NANOARROW_TYPE_TIME32:
+        case NANOARROW_TYPE_TIME64:
         {
-            /*
-             *  Convert Arrow TIME32 (seconds since midnight) to SQL_TIME_STRUCT.
-             */
-            int32_t sec =
-                static_cast<int32_t>( ArrowArrayViewGetIntUnsafe( child, row_idx ) );
-
-            bind_time_bufs_[idx].hour = static_cast<SQLUSMALLINT>(
-                sec / ( DB2ADBC_MINS_PER_HOUR * DB2ADBC_SECS_PER_MIN ) );
-            bind_time_bufs_[idx].minute = static_cast<SQLUSMALLINT>(
-                ( sec / DB2ADBC_SECS_PER_MIN ) % DB2ADBC_MINS_PER_HOUR );
-            bind_time_bufs_[idx].second =
-                static_cast<SQLUSMALLINT>( sec % DB2ADBC_SECS_PER_MIN );
+            UNWRAP_STATUS( TimeToCli( ArrowArrayViewGetIntUnsafe( child, row_idx ),
+                                      schema_view.time_unit,
+                                      &bind_time_bufs_[idx] ) );
 
             bind_indicators_[idx] = DB2ADBC_PARAM_TIME_BUF_LEN;
             rc = SQLBindParameter( hstmt_,

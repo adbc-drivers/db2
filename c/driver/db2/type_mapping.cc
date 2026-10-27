@@ -418,6 +418,7 @@ const char* ArrowTypeToDdlType( ArrowType arrow_type )
         return ( "DATE" );
     }
     case NANOARROW_TYPE_TIME32:
+    case NANOARROW_TYPE_TIME64:
     {
         return ( "TIME" );
     }
