@@ -1804,6 +1804,34 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
 
         rc = SQLExecute( hstmt_ );
 
+        Status execute_status;
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            AdbcStatusCode code = ADBC_STATUS_IO;
+            if( state.table_exists_ == Statement<Db2Statement>::TableExists::kAppend )
+            {
+                SQLCHAR sqlstate[DB2ADBC_DIAG_STATE_LEN] = { 0 };
+                SQLRETURN diag_rc = SQLGetDiagField( SQL_HANDLE_STMT,
+                                                     hstmt_,
+                                                     1,
+                                                     SQL_DIAG_SQLSTATE,
+                                                     sqlstate,
+                                                     sizeof( sqlstate ),
+                                                     nullptr );
+                /* An undefined INSERT column means the existing table does not
+                 * match the ingestion schema. Keep this classification local to
+                 * append ingestion, rather than changing ordinary SQL errors. */
+                if( ( diag_rc == SQL_SUCCESS || diag_rc == SQL_SUCCESS_WITH_INFO ) &&
+                    ( std::memcmp( sqlstate, "42S22", 5 ) == 0 ||
+                      std::memcmp( sqlstate, "42703", 5 ) == 0 ) )
+                {
+                    code = ADBC_STATUS_ALREADY_EXISTS;
+                }
+            }
+            execute_status = Db2MakeStatus(
+                code, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_INGEST_INSERT_FAILED );
+        }
+
         /*
          *  Restore the default parameter-set size so a later row-at-a-time bind on
          *  this statement handle does not read nrows parameter sets.
@@ -1815,7 +1843,7 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                             static_cast<uintptr_t>( DB2ADBC_PARAMSET_SIZE_SINGLE ) ),
                         DB2ADBC_ATTR_LEN_IGNORED );
 
-        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        if( !execute_status.ok() )
         {
             ArrowArrayViewReset( &stream_view );
             stream_array.release( &stream_array );
@@ -1823,10 +1851,7 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
             {
                 stream_schema.release( &stream_schema );
             }
-            return ( Db2MakeStatus( ADBC_STATUS_IO,
-                                    SQL_HANDLE_STMT,
-                                    hstmt_,
-                                    DB2ADBC_MSG_INGEST_INSERT_FAILED ) );
+            return ( execute_status );
         }
 
         total += static_cast<int64_t>( nrows );
