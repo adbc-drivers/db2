@@ -12,6 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// part: metadata
+
+skip = "The Db2 driver does not yet support Arrow float16 parameter binding."
+
 // part: setup_query
 
 CREATE TABLE "test_float16" (

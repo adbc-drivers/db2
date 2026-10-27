@@ -19,11 +19,11 @@ CREATE TABLE "test_timestamp" (
     "res" TIMESTAMP(7)
 );
 
-INSERT INTO "test_timestamp" ("idx", "res") VALUES (1, TIMESTAMP('2023-05-15 13:45:30.1234567'));
-INSERT INTO "test_timestamp" ("idx", "res") VALUES (2, TIMESTAMP('2000-01-01 00:00:00.2345678'));
-INSERT INTO "test_timestamp" ("idx", "res") VALUES (3, TIMESTAMP('1969-07-20 20:17:40.3456789'));
-INSERT INTO "test_timestamp" ("idx", "res") VALUES (4, TIMESTAMP('1677-09-21 00:12:43.2'));
-INSERT INTO "test_timestamp" ("idx", "res") VALUES (5, TIMESTAMP('2262-04-11 23:47:16.8'));
+INSERT INTO "test_timestamp" ("idx", "res") VALUES (1, CAST('2023-05-15 13:45:30.1234567' AS TIMESTAMP(7)));
+INSERT INTO "test_timestamp" ("idx", "res") VALUES (2, CAST('2000-01-01 00:00:00.2345678' AS TIMESTAMP(7)));
+INSERT INTO "test_timestamp" ("idx", "res") VALUES (3, CAST('1969-07-20 20:17:40.3456789' AS TIMESTAMP(7)));
+INSERT INTO "test_timestamp" ("idx", "res") VALUES (4, CAST('1677-09-21 00:12:43.2' AS TIMESTAMP(7)));
+INSERT INTO "test_timestamp" ("idx", "res") VALUES (5, CAST('2262-04-11 23:47:16.8' AS TIMESTAMP(7)));
 INSERT INTO "test_timestamp" ("idx", "res") VALUES (6, NULL);
 
 // part: query
