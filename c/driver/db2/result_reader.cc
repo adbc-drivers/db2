@@ -267,7 +267,7 @@ Status Db2ResultReader::Inspect()
             na_rc = ArrowSchemaSetTypeDateTime( schema_.children[i],
                                                 NANOARROW_TYPE_TIMESTAMP,
                                                 NANOARROW_TIME_UNIT_MICRO,
-                                                DB2ADBC_TIMEZONE_UTC );
+                                                nullptr );
             if( na_rc != NANOARROW_OK )
             {
                 return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );

@@ -671,7 +671,7 @@ Status Db2Connection::GetTableSchemaImpl( std::optional<std::string_view> catalo
             na_rc = ArrowSchemaSetTypeDateTime( out->children[i],
                                                 NANOARROW_TYPE_TIMESTAMP,
                                                 NANOARROW_TIME_UNIT_MICRO,
-                                                DB2ADBC_TIMEZONE_UTC );
+                                                nullptr );
             if( na_rc != NANOARROW_OK )
             {
                 return ( status::IO( DB2ADBC_MSG_SCHEMA_DATETIME_FAILED ) );

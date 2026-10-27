@@ -1811,7 +1811,7 @@ Status Db2Statement::GetParameterSchemaImpl( PreparedState& state,
             na_rc = ArrowSchemaSetTypeDateTime( schema->children[i],
                                                 NANOARROW_TYPE_TIMESTAMP,
                                                 NANOARROW_TIME_UNIT_MICRO,
-                                                DB2ADBC_TIMEZONE_UTC );
+                                                nullptr );
         }
         else if( arrow_type == NANOARROW_TYPE_TIME32 )
         {
@@ -2267,7 +2267,7 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
         case NANOARROW_TYPE_TIMESTAMP:
         {
             /*
-             *  Convert Arrow TIMESTAMP[µs, UTC] to SQL_TIMESTAMP_STRUCT.
+             *  Convert Arrow TIMESTAMP[µs] to SQL_TIMESTAMP_STRUCT.
              *  Reverse of the timestamp→µs arithmetic in result_reader.cc.
              */
             int64_t usecs = ArrowArrayViewGetIntUnsafe( child, row_idx );
