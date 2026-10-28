@@ -66,6 +66,8 @@ def _preload_clidriver() -> None:
         for c in candidates:
             if (c / "bin").is_dir() or (c / "lib").is_dir():
                 lib_dir = c / "bin" if (c / "bin").is_dir() else c / "lib"
+                if "IBM_DB_HOME" not in os.environ:
+                    os.environ["IBM_DB_HOME"] = str(c)
                 break
 
         if lib_dir is not None:

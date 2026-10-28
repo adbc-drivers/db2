@@ -210,6 +210,12 @@ if(ADBC_BUILD_SHARED)
   install(TARGETS adbc_driver_db2_shared
           LIBRARY DESTINATION adbc_driver_ibm_db2
           RUNTIME DESTINATION adbc_driver_ibm_db2 OPTIONAL)
+  add_custom_command(TARGET adbc_driver_db2_shared
+                     POST_BUILD
+                     COMMAND ${CMAKE_COMMAND} -E copy
+                             $<TARGET_FILE:adbc_driver_db2_shared>
+                             ${REPOSITORY_ROOT}/python/adbc_driver_ibm_db2/libadbc_driver_db2${CMAKE_SHARED_LIBRARY_SUFFIX}
+                     VERBATIM)
 endif()
 
 # ---------------------------------------------------------------------------
