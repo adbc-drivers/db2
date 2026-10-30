@@ -79,6 +79,12 @@ class Db2Quirks(model.DriverQuirks):
 
     def query_override(self, context: str, default: str) -> str:
         match context:
+            case "TestStatement.test_parameter_schema::1":
+                return "SELECT 1 + CAST(? AS INTEGER) FROM SYSIBM.SYSDUMMY1"
+            case "TestStatement.test_parameter_schema::2":
+                return "SELECT 1 + CAST(? AS INTEGER) + CAST(? AS INTEGER) FROM SYSIBM.SYSDUMMY1"
+            case "TestStatement.test_transaction_toggle":
+                return "SELECT 1 FROM SYSIBM.SYSDUMMY1"
             case "TestStatement.sample_table":
                 return 'CREATE TABLE "sample_table" ("id" INT, "value" VARCHAR(1000))'
             case "TestStatement.test_nonascii_queries":

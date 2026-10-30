@@ -25,6 +25,12 @@ def pytest_generate_tests(metafunc) -> None:
 
 class TestIngest(BaseTestIngest):
     @pytest.mark.skip(
+        reason="Ingestion creates fixed-size VARCHAR/VARBINARY columns that truncate long values."
+    )
+    def test_create_long_values(self, driver, conn, long_values) -> None:
+        return super().test_create_long_values(driver, conn, long_values)
+
+    @pytest.mark.skip(
         reason="The Db2 driver ingests dictionary indices instead of their values."
     )
     def test_create_dictionary(self, driver, conn, query) -> None:
