@@ -1025,11 +1025,15 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                                    ", " );
             }
 
-            sql_len += std::snprintf( sql_buf + sql_len,
-                                      sizeof( sql_buf ) - static_cast<size_t>( sql_len ),
-                                      "\"%s\" %s",
-                                      col_name,
-                                      ddl_type );
+            sql_len += std::snprintf(
+                sql_buf + sql_len,
+                sizeof( sql_buf ) - static_cast<size_t>( sql_len ),
+                "\"%s\" %s%s",
+                col_name,
+                ddl_type,
+                ( stream_schema.children[col]->flags & ARROW_FLAG_NULLABLE )
+                    ? ""
+                    : " NOT NULL" );
         }
 
         sql_len += std::snprintf(
