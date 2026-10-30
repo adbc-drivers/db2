@@ -24,10 +24,9 @@ exclude-platforms = ["linux_arm64"]
 [lang.script.test]
 service-name = "db2-test"
 
-# The existing C++ validation suite runs in ci/scripts/test.sh.
-# Onboarding to the shared Python validation suite is a separate task.
-[lang.script.validation]
-skip = true
+[[lang.script.validation.configs]]
+service-name = "db2-test"
+vendor-version = "latest"
 
 [validation.extra-dependencies]
 # Visual Studio 2026 support requires CMake 4.2.
