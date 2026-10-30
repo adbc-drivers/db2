@@ -81,7 +81,7 @@ static int32_t TimeToSecondsOfDay( int32_t hour, int32_t minute, int32_t second 
 }
 
 /*
- *  Helper — replicate the SQL_C_TYPE_TIMESTAMP → TIMESTAMP[µs, UTC]
+ *  Helper — replicate the SQL_C_TYPE_TIMESTAMP → TIMESTAMP[µs]
  *  conversion from result_reader.cc FetchBatch.
  *
  *  fraction is in nanoseconds (SQL_TIMESTAMP_STRUCT.fraction convention).

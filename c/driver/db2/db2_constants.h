@@ -101,12 +101,6 @@
  */
 #define DB2ADBC_DAYS_BEFORE_EPOCH 719163
 
-/*
- *  Default timezone for Arrow timestamp schema definitions.
- *  Db2 TIMESTAMP values mapped to Arrow TIMESTAMP (microsecond) in UTC.
- */
-#define DB2ADBC_TIMEZONE_UTC "UTC"
-
 /*  Seconds per minute / hours / days — used when computing TIME32. */
 #define DB2ADBC_SECS_PER_MIN 60
 #define DB2ADBC_MINS_PER_HOUR 60
