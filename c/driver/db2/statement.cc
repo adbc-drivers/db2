@@ -1631,17 +1631,30 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                     else
                     {
                         ArrowDecimal dec;
-                        ArrowDecimalInit( &dec, 128, 31, 8 );
+                        ArrowDecimalInit( &dec,
+                                          128,
+                                          col_view.decimal_precision,
+                                          col_view.decimal_scale );
                         ArrowArrayViewGetDecimalUnsafe(
                             child, static_cast<int64_t>( r ), &dec );
                         char* row_ptr = buf + r * stride;
                         ArrowBuffer dec_buf;
                         ArrowBufferInit( &dec_buf );
-                        ArrowDecimalAppendStringToBuffer( &dec, &dec_buf );
+                        int conversion =
+                            ArrowDecimalAppendStringToBuffer( &dec, &dec_buf );
                         size_t d_len = static_cast<size_t>( dec_buf.size_bytes );
-                        if( d_len >= stride )
+                        if( conversion != NANOARROW_OK || d_len >= stride )
                         {
-                            d_len = stride - 1;
+                            ArrowBufferReset( &dec_buf );
+                            SQLFreeStmt( hstmt_, SQL_RESET_PARAMS );
+                            ArrowArrayViewReset( &stream_view );
+                            stream_array.release( &stream_array );
+                            stream_schema.release( &stream_schema );
+                            return ( conversion != NANOARROW_OK
+                                         ? Status::IO( DB2ADBC_MSG_DECIMAL_STR_FAILED )
+                                         : Status::InvalidArgument(
+                                               "[Db2] Ingest: decimal exceeds the text "
+                                               "buffer size" ) );
                         }
                         std::memcpy( row_ptr, dec_buf.data, d_len );
                         row_ptr[d_len] = '\0';
