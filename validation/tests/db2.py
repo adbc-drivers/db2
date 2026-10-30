@@ -77,6 +77,20 @@ class Db2Quirks(model.DriverQuirks):
         identifier = identifier.replace('"', '""')
         return f'"{identifier}"'
 
+    def query_override(self, context: str, default: str) -> str:
+        match context:
+            case "TestStatement.sample_table":
+                return 'CREATE TABLE "sample_table" ("id" INT, "value" VARCHAR(1000))'
+            case "TestStatement.test_nonascii_queries":
+                return "SELECT 'Hello, 世界 🚀' AS \"greeting\" FROM SYSIBM.SYSDUMMY1"
+            case "TestConnection.test_get_table_schema_schema":
+                table = self.quote_identifier(
+                    self.features.secondary_schema, "test_get_table_schema_schema"
+                )
+                return f'CREATE TABLE {table} ("spam" INT, "eggs" VARCHAR(1000))'
+            case _:
+                return default
+
     def split_statement(self, statement: str) -> list[str]:
         return quirks.split_statement(statement)
 
