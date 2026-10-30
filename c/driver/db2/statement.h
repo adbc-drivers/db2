@@ -110,6 +110,8 @@ class Db2Statement : public adbc::driver::Statement<Db2Statement>
      */
     std::vector<SQLLEN> bind_indicators_;
     std::vector<std::string> bind_str_bufs_;
+    std::vector<float> bind_float_bufs_;
+    std::vector<double> bind_double_bufs_;
     std::vector<SQL_DATE_STRUCT> bind_date_bufs_;
     std::vector<SQL_TIME_STRUCT> bind_time_bufs_;
     std::vector<SQL_TIMESTAMP_STRUCT> bind_ts_bufs_;

@@ -270,6 +270,8 @@ void Db2Statement::ClearBindBuffers()
 {
     bind_indicators_.clear();
     bind_str_bufs_.clear();
+    bind_float_bufs_.clear();
+    bind_double_bufs_.clear();
     bind_date_bufs_.clear();
     bind_time_bufs_.clear();
     bind_ts_bufs_.clear();
@@ -2012,6 +2014,8 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
     ClearBindBuffers();
     bind_indicators_.resize( static_cast<size_t>( n_cols ), SQL_NULL_DATA );
     bind_str_bufs_.resize( static_cast<size_t>( n_cols ) );
+    bind_float_bufs_.resize( static_cast<size_t>( n_cols ) );
+    bind_double_bufs_.resize( static_cast<size_t>( n_cols ) );
     bind_date_bufs_.resize( static_cast<size_t>( n_cols ) );
     bind_time_bufs_.resize( static_cast<size_t>( n_cols ) );
     bind_ts_bufs_.resize( static_cast<size_t>( n_cols ) );
@@ -2065,6 +2069,24 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
 
             switch( arrow_type )
             {
+            case NANOARROW_TYPE_FLOAT:
+            {
+                null_c_type = SQL_C_FLOAT;
+                null_sql_type = SQL_REAL;
+                null_col_size = 0;
+                null_buf_ptr = &bind_float_bufs_[idx];
+                null_buf_len = sizeof( float );
+                break;
+            }
+            case NANOARROW_TYPE_DOUBLE:
+            {
+                null_c_type = SQL_C_DOUBLE;
+                null_sql_type = SQL_DOUBLE;
+                null_col_size = 0;
+                null_buf_ptr = &bind_double_bufs_[idx];
+                null_buf_len = sizeof( double );
+                break;
+            }
             case NANOARROW_TYPE_BINARY:
             case NANOARROW_TYPE_LARGE_BINARY:
             case NANOARROW_TYPE_FIXED_SIZE_BINARY:
@@ -2211,20 +2233,35 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
         }
 
         case NANOARROW_TYPE_FLOAT:
-        case NANOARROW_TYPE_DOUBLE:
         {
-            double val = ArrowArrayViewGetDoubleUnsafe( child, row_idx );
-            bind_str_bufs_[idx] = std::to_string( val );
-            bind_indicators_[idx] = static_cast<SQLLEN>( bind_str_bufs_[idx].size() );
+            bind_float_bufs_[idx] =
+                static_cast<float>( ArrowArrayViewGetDoubleUnsafe( child, row_idx ) );
+            bind_indicators_[idx] = 0;
             rc = SQLBindParameter( hstmt_,
                                    param_num,
                                    SQL_PARAM_INPUT,
-                                   SQL_C_CHAR,
-                                   SQL_VARCHAR,
-                                   static_cast<SQLULEN>( bind_str_bufs_[idx].size() ),
+                                   SQL_C_FLOAT,
+                                   SQL_REAL,
+                                   0,
                                    DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
-                                   const_cast<char*>( bind_str_bufs_[idx].data() ),
-                                   static_cast<SQLLEN>( bind_str_bufs_[idx].size() ),
+                                   &bind_float_bufs_[idx],
+                                   sizeof( float ),
+                                   &bind_indicators_[idx] );
+            break;
+        }
+        case NANOARROW_TYPE_DOUBLE:
+        {
+            bind_double_bufs_[idx] = ArrowArrayViewGetDoubleUnsafe( child, row_idx );
+            bind_indicators_[idx] = 0;
+            rc = SQLBindParameter( hstmt_,
+                                   param_num,
+                                   SQL_PARAM_INPUT,
+                                   SQL_C_DOUBLE,
+                                   SQL_DOUBLE,
+                                   0,
+                                   DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
+                                   &bind_double_bufs_[idx],
+                                   sizeof( double ),
                                    &bind_indicators_[idx] );
             break;
         }
