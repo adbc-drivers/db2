@@ -75,7 +75,7 @@ void DaysToDate( int64_t days,
                                      DB2ADBC_DAYS_IN_MONTH_11,
                                      DB2ADBC_DAYS_IN_MONTH_12 };
 
-    int32_t n = static_cast<int32_t>( days ) + DB2ADBC_DAYS_BEFORE_EPOCH;
+    int32_t n = static_cast<int32_t>( days ) + DB2ADBC_DAYS_BEFORE_EPOCH - 1;
     int32_t y400 = n / DB2ADBC_DAYS_IN_400_YEARS;
     n -= y400 * DB2ADBC_DAYS_IN_400_YEARS;
     int32_t y100 = n / DB2ADBC_DAYS_IN_100_YEARS;
@@ -109,7 +109,65 @@ void DaysToDate( int64_t days,
 
     *out_year = static_cast<SQLSMALLINT>( year );
     *out_month = static_cast<SQLUSMALLINT>( month );
-    *out_day = static_cast<SQLUSMALLINT>( n );
+    *out_day = static_cast<SQLUSMALLINT>( n + 1 );
+}
+
+/**************************************************************************
+ *  Convert an Arrow timestamp unit to its decimal precision and tick rate.
+ **************************************************************************/
+int TimestampPrecision( ArrowTimeUnit unit )
+{
+    switch( unit )
+    {
+    case NANOARROW_TIME_UNIT_SECOND:
+        return ( 0 );
+    case NANOARROW_TIME_UNIT_MILLI:
+        return ( 3 );
+    case NANOARROW_TIME_UNIT_MICRO:
+        return ( 6 );
+    case NANOARROW_TIME_UNIT_NANO:
+        return ( 9 );
+    }
+    return ( 0 );
+}
+
+/**************************************************************************
+ *  Convert epoch ticks without scaling the full epoch or losing fractions.
+ *  Floor division keeps the fraction positive for pre-epoch timestamps.
+ **************************************************************************/
+Status TimestampToCli( int64_t value, ArrowTimeUnit unit, SQL_TIMESTAMP_STRUCT* out )
+{
+    int64_t ticks_per_second = 1;
+    for( int i = 0; i < TimestampPrecision( unit ); i++ )
+    {
+        ticks_per_second *= 10;
+    }
+    int64_t seconds = value / ticks_per_second;
+    int64_t fraction = value % ticks_per_second;
+    if( fraction < 0 )
+    {
+        fraction += ticks_per_second;
+        seconds--;
+    }
+    int64_t days = seconds / 86400;
+    int64_t remainder = seconds % 86400;
+    if( remainder < 0 )
+    {
+        remainder += 86400;
+        days--;
+    }
+    if( days < -719162 || days > 2932896 )
+    {
+        return (
+            Status::InvalidArgument( "Timestamp is outside Db2 year range 1–9999" ) );
+    }
+    DaysToDate( days, &out->year, &out->month, &out->day );
+    out->hour = static_cast<SQLUSMALLINT>( remainder / 3600 );
+    out->minute = static_cast<SQLUSMALLINT>( remainder / 60 % 60 );
+    out->second = static_cast<SQLUSMALLINT>( remainder % 60 );
+    out->fraction =
+        static_cast<SQLUINTEGER>( fraction * ( 1000000000 / ticks_per_second ) );
+    return ( Status::Ok() );
 }
 
 } // namespace
@@ -904,6 +962,14 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
 
             const char* col_name = stream_schema.children[col]->name;
             const char* ddl_type = ArrowTypeToDdlType( col_view.type );
+            std::string timestamp_ddl;
+            if( col_view.type == NANOARROW_TYPE_TIMESTAMP )
+            {
+                timestamp_ddl =
+                    "TIMESTAMP(" +
+                    std::to_string( TimestampPrecision( col_view.time_unit ) ) + ")";
+                ddl_type = timestamp_ddl.c_str();
+            }
 
             if( col > 0 )
             {
@@ -1155,16 +1221,16 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
             ArrowError col_err;
 
             /*
-             *  DATE32 is physically stored as INT32, so storage_type alone would bind it
-             *  as an integer.  Use the logical type from the schema to select the DATE
-             *  bind path.
+             *  Temporal values use integer storage. Dispatch by logical type so
+             *  timestamps retain their input units during ingestion.
              */
 
             if( ArrowSchemaViewInit( &col_view, stream_schema.children[col], &col_err ) ==
                     NANOARROW_OK &&
-                col_view.type == NANOARROW_TYPE_DATE32 )
+                ( col_view.type == NANOARROW_TYPE_DATE32 ||
+                  col_view.type == NANOARROW_TYPE_TIMESTAMP ) )
             {
-                arr_type = NANOARROW_TYPE_DATE32;
+                arr_type = col_view.type;
             }
 
             indicators[c_idx].resize( static_cast<size_t>( nrows ), 0 );
@@ -1465,39 +1531,37 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
                     }
                     else
                     {
-                        int64_t usec = ArrowArrayViewGetIntUnsafe(
-                            child, static_cast<int64_t>( r ) );
-                        int64_t day_usec = DB2ADBC_USECS_PER_DAY;
-                        int64_t days = usec / day_usec;
-                        int64_t rem = usec % day_usec;
-                        if( rem < 0 )
+                        Status conversion =
+                            TimestampToCli( ArrowArrayViewGetIntUnsafe(
+                                                child, static_cast<int64_t>( r ) ),
+                                            col_view.time_unit,
+                                            &buf[r] );
+                        if( !conversion.ok() )
                         {
-                            rem += day_usec;
-                            days -= 1;
+                            SQLFreeStmt( hstmt_, SQL_RESET_PARAMS );
+                            ArrowArrayViewReset( &stream_view );
+                            stream_array.release( &stream_array );
+                            stream_schema.release( &stream_schema );
+                            return ( conversion );
                         }
-                        DaysToDate( days, &buf[r].year, &buf[r].month, &buf[r].day );
-                        buf[r].hour =
-                            static_cast<SQLUSMALLINT>( rem / DB2ADBC_USECS_PER_HOUR );
-                        buf[r].minute = static_cast<SQLUSMALLINT>(
-                            ( rem % DB2ADBC_USECS_PER_HOUR ) / DB2ADBC_USECS_PER_MIN );
-                        buf[r].second = static_cast<SQLUSMALLINT>(
-                            ( rem % DB2ADBC_USECS_PER_MIN ) / DB2ADBC_USECS_PER_SEC );
-                        buf[r].fraction = static_cast<SQLUINTEGER>(
-                            ( rem % DB2ADBC_USECS_PER_SEC ) * DB2ADBC_NSECS_PER_USEC );
                         indicators[c_idx][static_cast<size_t>( r )] =
                             DB2ADBC_PARAM_TIMESTAMP_BUF_LEN;
                     }
                 }
-                rc = SQLBindParameter( hstmt_,
-                                       param_num,
-                                       SQL_PARAM_INPUT,
-                                       SQL_C_TYPE_TIMESTAMP,
-                                       SQL_TYPE_TIMESTAMP,
-                                       DB2ADBC_PARAM_TIMESTAMP_COL_SIZE,
-                                       DB2ADBC_PARAM_TIMESTAMP_DEC_DIGITS,
-                                       buf,
-                                       DB2ADBC_PARAM_TIMESTAMP_BUF_LEN,
-                                       indicators[c_idx].data() );
+                rc = SQLBindParameter(
+                    hstmt_,
+                    param_num,
+                    SQL_PARAM_INPUT,
+                    SQL_C_TYPE_TIMESTAMP,
+                    SQL_TYPE_TIMESTAMP,
+                    static_cast<SQLULEN>(
+                        TimestampPrecision( col_view.time_unit ) == 0
+                            ? 19
+                            : 20 + TimestampPrecision( col_view.time_unit ) ),
+                    static_cast<SQLSMALLINT>( TimestampPrecision( col_view.time_unit ) ),
+                    buf,
+                    DB2ADBC_PARAM_TIMESTAMP_BUF_LEN,
+                    indicators[c_idx].data() );
                 break;
             }
 
@@ -1980,7 +2044,9 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
             {
                 null_c_type = SQL_C_TYPE_TIMESTAMP;
                 null_sql_type = SQL_TYPE_TIMESTAMP;
-                null_col_size = DB2ADBC_PARAM_TIMESTAMP_COL_SIZE;
+                null_col_size = TimestampPrecision( schema_view.time_unit ) == 0
+                                    ? 19
+                                    : 20 + TimestampPrecision( schema_view.time_unit );
                 /*
                  *  Provide a valid timestamp (1970-01-01 00:00:00) for the same reason.
                  */
@@ -2024,7 +2090,10 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
                                    null_c_type,
                                    null_sql_type,
                                    null_col_size,
-                                   DB2ADBC_PARAM_DECIMAL_DIGITS_NONE,
+                                   static_cast<SQLSMALLINT>(
+                                       arrow_type == NANOARROW_TYPE_TIMESTAMP
+                                           ? TimestampPrecision( schema_view.time_unit )
+                                           : DB2ADBC_PARAM_DECIMAL_DIGITS_NONE ),
                                    null_buf_ptr,
                                    null_buf_len,
                                    &bind_indicators_[idx] );
@@ -2266,55 +2335,24 @@ Status Db2Statement::BindOneRow( struct ArrowSchema* schema,
 
         case NANOARROW_TYPE_TIMESTAMP:
         {
-            /*
-             *  Convert Arrow TIMESTAMP[µs] to SQL_TIMESTAMP_STRUCT.
-             *  Reverse of the timestamp→µs arithmetic in result_reader.cc.
-             */
-            int64_t usecs = ArrowArrayViewGetIntUnsafe( child, row_idx );
-            int64_t usecs_day = static_cast<int64_t>( DB2ADBC_HOURS_PER_DAY ) *
-                                DB2ADBC_MINS_PER_HOUR * DB2ADBC_SECS_PER_MIN *
-                                DB2ADBC_USECS_PER_SEC;
-
-            int64_t day_part = usecs / usecs_day;
-            int64_t time_part = usecs - day_part * usecs_day;
-            if( time_part < 0 )
-            {
-                day_part--;
-                time_part += usecs_day;
-            }
-
-            int64_t sec_part = time_part / DB2ADBC_USECS_PER_SEC;
-            int64_t frac_usecs = time_part - sec_part * DB2ADBC_USECS_PER_SEC;
-
-            /*
-             *  Decompose day_part (days since epoch) into year/month/day —
-             *  same algorithm used for DATE32 above.
-             */
-            DaysToDate( day_part,
-                        &bind_ts_bufs_[idx].year,
-                        &bind_ts_bufs_[idx].month,
-                        &bind_ts_bufs_[idx].day );
-
-            bind_ts_bufs_[idx].hour = static_cast<SQLUSMALLINT>(
-                sec_part / ( DB2ADBC_MINS_PER_HOUR * DB2ADBC_SECS_PER_MIN ) );
-            bind_ts_bufs_[idx].minute = static_cast<SQLUSMALLINT>(
-                ( sec_part / DB2ADBC_SECS_PER_MIN ) % DB2ADBC_MINS_PER_HOUR );
-            bind_ts_bufs_[idx].second =
-                static_cast<SQLUSMALLINT>( sec_part % DB2ADBC_SECS_PER_MIN );
-            bind_ts_bufs_[idx].fraction =
-                static_cast<SQLUINTEGER>( frac_usecs * DB2ADBC_NSECS_PER_USEC );
-
+            UNWRAP_STATUS( TimestampToCli( ArrowArrayViewGetIntUnsafe( child, row_idx ),
+                                           schema_view.time_unit,
+                                           &bind_ts_bufs_[idx] ) );
             bind_indicators_[idx] = DB2ADBC_PARAM_TIMESTAMP_BUF_LEN;
-            rc = SQLBindParameter( hstmt_,
-                                   param_num,
-                                   SQL_PARAM_INPUT,
-                                   SQL_C_TYPE_TIMESTAMP,
-                                   SQL_TYPE_TIMESTAMP,
-                                   DB2ADBC_PARAM_TIMESTAMP_COL_SIZE,
-                                   DB2ADBC_PARAM_TIMESTAMP_DEC_DIGITS,
-                                   &bind_ts_bufs_[idx],
-                                   DB2ADBC_PARAM_TIMESTAMP_BUF_LEN,
-                                   &bind_indicators_[idx] );
+            rc = SQLBindParameter(
+                hstmt_,
+                param_num,
+                SQL_PARAM_INPUT,
+                SQL_C_TYPE_TIMESTAMP,
+                SQL_TYPE_TIMESTAMP,
+                static_cast<SQLULEN>(
+                    TimestampPrecision( schema_view.time_unit ) == 0
+                        ? 19
+                        : 20 + TimestampPrecision( schema_view.time_unit ) ),
+                static_cast<SQLSMALLINT>( TimestampPrecision( schema_view.time_unit ) ),
+                &bind_ts_bufs_[idx],
+                DB2ADBC_PARAM_TIMESTAMP_BUF_LEN,
+                &bind_indicators_[idx] );
             break;
         }
 
