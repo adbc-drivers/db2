@@ -19,6 +19,35 @@ namespace adbc::db2
 {
 
 /**************************************************************************
+ *  Map decimal digits to the smallest Arrow unit that retains every digit.
+ *  Typed precision above nanoseconds is unsupported; string mappings bypass
+ *  this helper and retain the CLI's original representation.
+ **************************************************************************/
+adbc::driver::Result<ArrowTimeUnit> TimestampUnit( SQLSMALLINT precision )
+{
+    if( precision < 0 || precision > 9 )
+    {
+        return ( adbc::driver::Status::NotImplemented(
+            "Unsupported typed Db2 timestamp precision ",
+            precision,
+            "; expected precision 0–9" ) );
+    }
+    if( precision == 0 )
+    {
+        return ( NANOARROW_TIME_UNIT_SECOND );
+    }
+    if( precision <= 3 )
+    {
+        return ( NANOARROW_TIME_UNIT_MILLI );
+    }
+    if( precision <= 6 )
+    {
+        return ( NANOARROW_TIME_UNIT_MICRO );
+    }
+    return ( NANOARROW_TIME_UNIT_NANO );
+}
+
+/**************************************************************************
  *  Function Name = SqlTypeToArrowType
  *  Descriptive Name = Map Db2 SQL type code to Arrow data type
  *  Function = Translates a Db2 CLI SQL type identifier (e.g. SQL_INTEGER,

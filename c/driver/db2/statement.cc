@@ -1872,10 +1872,14 @@ Status Db2Statement::GetParameterSchemaImpl( PreparedState& state,
 
         if( arrow_type == NANOARROW_TYPE_TIMESTAMP )
         {
-            na_rc = ArrowSchemaSetTypeDateTime( schema->children[i],
-                                                NANOARROW_TYPE_TIMESTAMP,
-                                                NANOARROW_TIME_UNIT_MICRO,
-                                                nullptr );
+            auto unit = TimestampUnit( decimal_dig );
+            if( !unit.has_value() )
+            {
+                schema->release( schema );
+                return ( std::move( unit ).status() );
+            }
+            na_rc = ArrowSchemaSetTypeDateTime(
+                schema->children[i], NANOARROW_TYPE_TIMESTAMP, unit.value(), nullptr );
         }
         else if( arrow_type == NANOARROW_TYPE_TIME32 )
         {

@@ -40,6 +40,7 @@ struct Db2ResultColBuffer
     SQLSMALLINT sql_type;
     SQLULEN col_size;
     SQLSMALLINT decimal_digits;
+    int64_t timestamp_ticks_per_second = 1;
     SQLSMALLINT nullable;
     ArrowType arrow_type;
     SQLSMALLINT c_type;
