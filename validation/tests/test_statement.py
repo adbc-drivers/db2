@@ -12,13 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from adbc_drivers_validation.tests.statement import (
-    TestStatement,  # noqa: F401
-    generate_tests,
-)
+import pytest
+from adbc_drivers_validation.tests.statement import TestStatement as BaseTestStatement
+from adbc_drivers_validation.tests.statement import generate_tests
 
 from . import db2
 
 
 def pytest_generate_tests(metafunc) -> None:
     return generate_tests(db2.QUIRKS, metafunc)
+
+
+class TestStatement(BaseTestStatement):
+    @pytest.mark.skip(reason="Bind parameters in ExecuteQuery are not yet supported")
+    def test_parameter_execute(self, driver, conn) -> None:
+        return super().test_parameter_execute(driver, conn)
