@@ -397,11 +397,11 @@ class Db2Quirks : public adbc_validation::DriverQuirks
     }
     bool supports_metadata_current_catalog() const override
     {
-        return ( false );
+        return ( true );
     }
     bool supports_metadata_current_db_schema() const override
     {
-        return ( false );
+        return ( true );
     }
     bool supports_dynamic_parameter_binding() const override
     {

@@ -55,7 +55,7 @@ class Db2Connection : public adbc::driver::BaseConnection<Db2Connection>
 
     /// Called by the framework after SetOption calls.
     /// parent is the Db2Database* owning the SQLHENV.
-    Status InitImpl( void* parent );
+    Status InitImpl( void* parent ) override;
 
     /// Disconnects and frees the SQLHDBC.
     Status ReleaseImpl();
@@ -70,7 +70,10 @@ class Db2Connection : public adbc::driver::BaseConnection<Db2Connection>
     Status RollbackImpl();
 
     /// Handles ADBC_CONNECTION_OPTION_AUTOCOMMIT; delegates others to base.
-    Status SetOptionImpl( std::string_view key, Option value );
+    Status SetOptionImpl( std::string_view key, Option value ) override;
+
+    /// Reads current catalog, schema, and autocommit from the connection.
+    Result<Option> GetOption( std::string_view key ) override;
 
     /// Returns the hardcoded list of Db2 table types.
     Status GetTableTypesImpl( struct ArrowArrayStream* out );
