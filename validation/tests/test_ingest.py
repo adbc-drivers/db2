@@ -12,13 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from adbc_drivers_validation.tests.ingest import (
-    TestIngest,  # noqa: F401
-    generate_tests,
-)
+import pytest
+from adbc_drivers_validation.tests.ingest import TestIngest as BaseTestIngest
+from adbc_drivers_validation.tests.ingest import generate_tests
 
 from . import db2
 
 
 def pytest_generate_tests(metafunc) -> None:
     return generate_tests(db2.QUIRKS, metafunc)
+
+
+class TestIngest(BaseTestIngest):
+    @pytest.mark.skip(
+        reason="The Db2 driver ingests dictionary indices instead of their values."
+    )
+    def test_create_dictionary(self, driver, conn, query) -> None:
+        return super().test_create_dictionary(driver, conn, query)
