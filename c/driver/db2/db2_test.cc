@@ -516,6 +516,65 @@ TEST_F( Db2LiveFixture, SelectSalesSource )
     AdbcStatementRelease( &stmt, nullptr );
 }
 
+TEST_F( Db2LiveFixture, ReuseStatementForDifferentQuery )
+{
+    AdbcStatement stmt;
+    ScopedError err;
+    AdbcStatusCode rc = ADBC_STATUS_OK;
+    int64_t rows = 0;
+    const char* queries[2] = { "SELECT 1 FROM SYSIBM.SYSDUMMY1",
+                               "SELECT 2 FROM SYSIBM.SYSDUMMY1" };
+
+    std::memset( &stmt, 0, sizeof( stmt ) );
+
+    rc = AdbcStatementNew( &conn_, &stmt, &err.err );
+    ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+    /*
+     *  Run two different queries on the same statement.  The first execute
+     *  hands the statement handle to its result stream, so the second Prepare
+     *  must allocate a fresh handle instead of using a null one.
+     */
+
+    for( int i = 0; i < 2; i++ )
+    {
+        ScopedStream stream;
+        ScopedSchema schema;
+        int na_rc = 0;
+        int64_t total_rows = 0;
+
+        rc = AdbcStatementSetSqlQuery( &stmt, queries[i], &err.err );
+        ASSERT_EQ( rc, ADBC_STATUS_OK ) << err.message();
+
+        rc = AdbcStatementPrepare( &stmt, &err.err );
+        ASSERT_EQ( rc, ADBC_STATUS_OK ) << "query " << i << ": " << err.message();
+
+        rc = AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err );
+        ASSERT_EQ( rc, ADBC_STATUS_OK ) << "query " << i << ": " << err.message();
+        ASSERT_NE( stream.stream.release, nullptr );
+
+        na_rc = stream.stream.get_schema( &stream.stream, &schema.schema );
+        ASSERT_EQ( na_rc, 0 );
+        EXPECT_EQ( schema.schema.n_children, 1 );
+
+        while( true )
+        {
+            ScopedArray batch;
+            na_rc = stream.stream.get_next( &stream.stream, &batch.array );
+            ASSERT_EQ( na_rc, 0 );
+            if( batch.array.release == nullptr )
+            {
+                break;
+            }
+            total_rows += batch.array.length;
+        }
+
+        EXPECT_EQ( total_rows, 1 );
+    }
+
+    AdbcStatementRelease( &stmt, nullptr );
+}
+
 TEST_F( Db2LiveFixture, InsertUpdateDeleteRowCount )
 {
     ScopedError err;

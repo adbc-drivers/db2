@@ -395,6 +395,12 @@ Status Db2Statement::PrepareImpl( QueryState& state )
     SQLCHAR* sql_str = reinterpret_cast<SQLCHAR*>( state.query.data() );
     SQLINTEGER sql_len = static_cast<SQLINTEGER>( state.query.size() );
 
+    /*
+     *  A previous ExecuteQueryImpl transfers hstmt_ to its result reader and
+     *  leaves it null.  Re-allocate it so a reused statement can prepare.
+     */
+    UNWRAP_STATUS( AllocateStatement() );
+
     rc = SQLPrepare( hstmt_, sql_str, sql_len );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
