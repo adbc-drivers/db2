@@ -97,6 +97,14 @@ class Db2Statement : public adbc::driver::Statement<Db2Statement>
                        struct ArrowArrayView* view,
                        int64_t row_idx );
 
+    /// Consumes bind_parameters_ and binds its single row to hstmt_ for a query.
+    /// Fails if the stream holds no rows or more than one row.  Always releases
+    /// bind_parameters_ so a later execute without a Bind starts clean.
+    Status BindFirstParameterRow();
+
+    /// Frees the CLI parameter bindings on hstmt_ and clears the bind buffers.
+    void ResetBoundParameters();
+
     /// Clears all bind storage buffers (call before each SQLExecute).
     void ClearBindBuffers();
 

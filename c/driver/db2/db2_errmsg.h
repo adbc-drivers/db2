@@ -235,6 +235,13 @@ static const char DB2ADBC_MSG_BIND_ARRAY_VIEW_FAILED[] =
 static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[] =
     "[Db2] BindParameters: ArrowArrayViewSetArray failed";
 
+static const char DB2ADBC_MSG_BIND_QUERY_NO_ROWS[] =
+    "[Db2] BindParameters: bound parameters contain no rows";
+
+static const char DB2ADBC_MSG_BIND_QUERY_MULTI_ROW[] =
+    "[Db2] BindParameters: a query accepts exactly one bound parameter row; "
+    "use executemany / AdbcStatementExecuteUpdate for multiple rows";
+
 /*
  * -----------------------------------------------------------------------
  *  statement.cc — ExecuteIngestImpl messages

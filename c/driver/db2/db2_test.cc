@@ -750,6 +750,209 @@ TEST_F( Db2LiveFixture, BindParamInsertString )
 
 /*
  *  ===========================================================================
+ *  Db2QueryParamTest — parameterised SELECT through ExecuteQuery
+ *  ===========================================================================
+ */
+
+/*
+ *  Builds a struct< p1: int32, p2: string > parameter array holding n_rows rows.
+ */
+static void MakeIntStringParams( ArrowSchema* schema,
+                                 ArrowArray* array,
+                                 int n_rows,
+                                 int first_id,
+                                 const char* text )
+{
+    ArrowError na_err;
+
+    std::memset( schema, 0, sizeof( *schema ) );
+    std::memset( array, 0, sizeof( *array ) );
+
+    ArrowSchemaInit( schema );
+    ASSERT_EQ( ArrowSchemaSetTypeStruct( schema, 2 ), 0 );
+    ASSERT_EQ( ArrowSchemaSetType( schema->children[0], NANOARROW_TYPE_INT32 ), 0 );
+    ArrowSchemaSetName( schema->children[0], "p1" );
+    ASSERT_EQ( ArrowSchemaSetType( schema->children[1], NANOARROW_TYPE_STRING ), 0 );
+    ArrowSchemaSetName( schema->children[1], "p2" );
+
+    ASSERT_EQ( ArrowArrayInitFromSchema( array, schema, &na_err ), 0 );
+    ASSERT_EQ( ArrowArrayStartAppending( array ), 0 );
+    for( int i = 0; i < n_rows; i++ )
+    {
+        ASSERT_EQ( ArrowArrayAppendInt( array->children[0], first_id + i ), 0 );
+        ASSERT_EQ( ArrowArrayAppendString( array->children[1], ArrowCharView( text ) ),
+                   0 );
+        ASSERT_EQ( ArrowArrayFinishElement( array ), 0 );
+    }
+    ASSERT_EQ( ArrowArrayFinishBuildingDefault( array, &na_err ), 0 );
+}
+
+/*
+ *  Runs "SELECT ?, ? FROM SYSIBM.SYSDUMMY1"-style queries with one bound row and
+ *  checks the single returned row.  prepare_first selects the PreparedState path.
+ */
+static void RunParamSelect( AdbcConnection* conn, bool prepare_first )
+{
+    AdbcStatement stmt;
+    ScopedError err;
+    ScopedStream stream;
+    ScopedSchema schema;
+    ArrowSchema param_schema;
+    ArrowArray param_array;
+    int64_t rows = 0;
+    int64_t total_rows = 0;
+    int na_rc = 0;
+
+    std::memset( &stmt, 0, sizeof( stmt ) );
+
+    MakeIntStringParams( &param_schema, &param_array, 1, 42, "hello" );
+
+    ASSERT_EQ( AdbcStatementNew( conn, &stmt, &err.err ), ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementSetSqlQuery(
+                   &stmt,
+                   "SELECT CAST( ? AS INTEGER ) AS A, CAST( ? AS VARCHAR(20) ) AS B "
+                   "FROM SYSIBM.SYSDUMMY1",
+                   &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    if( prepare_first )
+    {
+        ASSERT_EQ( AdbcStatementPrepare( &stmt, &err.err ), ADBC_STATUS_OK )
+            << err.message();
+    }
+    ASSERT_EQ( AdbcStatementBind( &stmt, &param_array, &param_schema, &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+
+    ASSERT_EQ( stream.stream.get_schema( &stream.stream, &schema.schema ), 0 );
+    EXPECT_EQ( schema.schema.n_children, 2 );
+
+    while( true )
+    {
+        ScopedArray batch;
+        ArrowArrayView view;
+        ArrowStringView sv;
+
+        na_rc = stream.stream.get_next( &stream.stream, &batch.array );
+        ASSERT_EQ( na_rc, 0 );
+        if( batch.array.release == nullptr )
+        {
+            break;
+        }
+        ArrowArrayViewInitFromSchema( &view, &schema.schema, nullptr );
+        ArrowArrayViewSetArray( &view, &batch.array, nullptr );
+        EXPECT_EQ( ArrowArrayViewGetIntUnsafe( view.children[0], 0 ), 42 );
+        sv = ArrowArrayViewGetStringUnsafe( view.children[1], 0 );
+        EXPECT_EQ( std::string( sv.data, static_cast<size_t>( sv.size_bytes ) ),
+                   "hello" );
+        ArrowArrayViewReset( &view );
+        total_rows += batch.array.length;
+    }
+    EXPECT_EQ( total_rows, 1 );
+
+    AdbcStatementRelease( &stmt, nullptr );
+}
+
+TEST_F( Db2LiveFixture, QueryWithBoundParameters )
+{
+    RunParamSelect( &conn_, false );
+}
+
+TEST_F( Db2LiveFixture, PreparedQueryWithBoundParameters )
+{
+    RunParamSelect( &conn_, true );
+}
+
+TEST_F( Db2LiveFixture, QueryWithMultipleParameterRowsFails )
+{
+    AdbcStatement stmt;
+    ScopedError err;
+    ScopedStream stream;
+    ArrowSchema param_schema;
+    ArrowArray param_array;
+    int64_t rows = 0;
+
+    std::memset( &stmt, 0, sizeof( stmt ) );
+
+    MakeIntStringParams( &param_schema, &param_array, 2, 1, "x" );
+
+    ASSERT_EQ( AdbcStatementNew( &conn_, &stmt, &err.err ), ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementSetSqlQuery(
+                   &stmt,
+                   "SELECT CAST( ? AS INTEGER ), CAST( ? AS VARCHAR(20) ) "
+                   "FROM SYSIBM.SYSDUMMY1",
+                   &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementBind( &stmt, &param_array, &param_schema, &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+
+    EXPECT_EQ( AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err ),
+               ADBC_STATUS_INVALID_ARGUMENT );
+
+    AdbcStatementRelease( &stmt, nullptr );
+}
+
+/*
+ *  Regression: after a bound DML execute (update path, no result stream), the
+ *  bind stream must be released so a later plain query on the same statement
+ *  does not fail with "bound parameters contain no rows".
+ */
+TEST_F( Db2LiveFixture, PlainQueryAfterBoundDmlSucceeds )
+{
+    AdbcStatement stmt;
+    ScopedError err;
+    ArrowSchema param_schema;
+    ArrowArray param_array;
+    int64_t rows = 0;
+
+    std::memset( &stmt, 0, sizeof( stmt ) );
+
+    ExecUpdate( "CREATE TABLE ARROW_ADBC.ADBC_BIND_STALE_TMP "
+                "( ID INTEGER, NAME VARCHAR(64) )" );
+
+    MakeIntStringParams( &param_schema, &param_array, 2, 1, "x" );
+
+    ASSERT_EQ( AdbcStatementNew( &conn_, &stmt, &err.err ), ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementSetSqlQuery(
+                   &stmt,
+                   "INSERT INTO ARROW_ADBC.ADBC_BIND_STALE_TMP VALUES ( ?, ? )",
+                   &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementBind( &stmt, &param_array, &param_schema, &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    ASSERT_EQ( AdbcStatementExecuteQuery( &stmt, nullptr, &rows, &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    EXPECT_EQ( rows, 2 );
+
+    ASSERT_EQ( AdbcStatementSetSqlQuery(
+                   &stmt, "SELECT COUNT(*) FROM ARROW_ADBC.ADBC_BIND_STALE_TMP", &err.err ),
+               ADBC_STATUS_OK )
+        << err.message();
+    {
+        ScopedStream stream;
+
+        EXPECT_EQ( AdbcStatementExecuteQuery( &stmt, &stream.stream, &rows, &err.err ),
+                   ADBC_STATUS_OK )
+            << err.message();
+    }
+
+    AdbcStatementRelease( &stmt, nullptr );
+    ExecUpdate( "DROP TABLE ARROW_ADBC.ADBC_BIND_STALE_TMP" );
+}
+
+/*
+ *  ===========================================================================
  *  Db2GetObjectsTest — AdbcConnectionGetObjects
  *  ===========================================================================
  */

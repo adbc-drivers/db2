@@ -278,6 +278,122 @@ void Db2Statement::ClearBindBuffers()
 }
 
 /**************************************************************************
+ *  Function Name = Db2Statement::ResetBoundParameters
+ *  Descriptive Name = Release CLI parameter bindings
+ *  Function = Frees the SQLBindParameter bindings on hstmt_ and clears the
+ *             driver-side bind buffers they pointed at.
+ *  Input = None
+ *  Output = None
+ *  Return Values = None
+ **************************************************************************/
+void Db2Statement::ResetBoundParameters()
+{
+    if( hstmt_ != SQL_NULL_HSTMT )
+    {
+        SQLFreeStmt( hstmt_, SQL_RESET_PARAMS );
+    }
+    ClearBindBuffers();
+}
+
+/**************************************************************************
+ *  Function Name = Db2Statement::BindFirstParameterRow
+ *  Descriptive Name = Bind the single parameter row of a query
+ *  Function = Reads bind_parameters_ and binds its one row to hstmt_.  A
+ *             query produces one result set, so exactly one row is allowed.
+ *             bind_parameters_ is always released so a later execute without
+ *             a new Bind does not reuse stale parameters.
+ *  Input = None
+ *  Output = None
+ *  Return Values = Status::Ok() on success, or error status
+ **************************************************************************/
+Status Db2Statement::BindFirstParameterRow()
+{
+    ArrowSchema param_schema;
+    ArrowArray param_array;
+    ArrowArrayView param_view;
+    ArrowError ae;
+    Status result = Status::Ok();
+    bool bound = false;
+    int na_rc = 0;
+
+    std::memset( &param_schema, 0, sizeof( param_schema ) );
+    std::memset( &param_array, 0, sizeof( param_array ) );
+    ArrowArrayViewInitFromType( &param_view, NANOARROW_TYPE_STRUCT );
+
+    na_rc = bind_parameters_.get_schema( &bind_parameters_, &param_schema );
+    if( na_rc != NANOARROW_OK )
+    {
+        result = status::IO( DB2ADBC_MSG_BIND_GET_SCHEMA_FAILED );
+    }
+
+    while( result.ok() )
+    {
+        std::memset( &param_array, 0, sizeof( param_array ) );
+        na_rc = bind_parameters_.get_next( &bind_parameters_, &param_array );
+        if( na_rc != NANOARROW_OK )
+        {
+            result = status::IO( DB2ADBC_MSG_BIND_GET_BATCH_FAILED );
+            break;
+        }
+        if( param_array.release == nullptr )
+        {
+            break;
+        }
+        if( param_array.length == 0 )
+        {
+            param_array.release( &param_array );
+            continue;
+        }
+        if( bound || param_array.length > 1 )
+        {
+            result = status::InvalidArgument( DB2ADBC_MSG_BIND_QUERY_MULTI_ROW );
+            param_array.release( &param_array );
+            break;
+        }
+
+        na_rc = ArrowArrayViewInitFromSchema( &param_view, &param_schema, &ae );
+        if( na_rc != NANOARROW_OK )
+        {
+            result = status::IO( DB2ADBC_MSG_BIND_ARRAY_VIEW_FAILED );
+        }
+        else
+        {
+            na_rc = ArrowArrayViewSetArray( &param_view, &param_array, &ae );
+            if( na_rc != NANOARROW_OK )
+            {
+                result = status::IO( DB2ADBC_MSG_BIND_ARRAY_SET_FAILED );
+            }
+        }
+        if( result.ok() )
+        {
+            /*  BindOneRow copies every value into the bind_* buffers, so the
+             *  Arrow array can be released as soon as it returns.  */
+            result = BindOneRow( &param_schema, &param_view, 0 );
+            bound = result.ok();
+        }
+        ArrowArrayViewReset( &param_view );
+        param_array.release( &param_array );
+    } // end while( result.ok() )
+
+    if( result.ok() && !bound )
+    {
+        result = status::InvalidArgument( DB2ADBC_MSG_BIND_QUERY_NO_ROWS );
+    }
+
+    if( param_schema.release )
+    {
+        param_schema.release( &param_schema );
+    }
+    ArrowArrayViewReset( &param_view );
+    if( bind_parameters_.release )
+    {
+        bind_parameters_.release( &bind_parameters_ );
+    }
+
+    return ( result );
+}
+
+/**************************************************************************
  *  Function Name = Db2Statement::AllocateStatement
  *  Descriptive Name = Allocate Db2 statement handle
  *  Function = Allocates an SQL_HANDLE_STMT against the active connection.
@@ -425,6 +541,7 @@ Result<int64_t> Db2Statement::ExecuteQueryImpl( QueryState& state,
 {
     SQLRETURN rc = SQL_SUCCESS;
     Db2ResultReader* reader = nullptr;
+    bool has_params = false;
 
     /*
      *  Re-allocate hstmt_ if it was transferred to a prior result reader.
@@ -447,11 +564,32 @@ Result<int64_t> Db2Statement::ExecuteQueryImpl( QueryState& state,
     SQLCHAR* sql_str = reinterpret_cast<SQLCHAR*>( sql.data() );
     SQLINTEGER sql_len = static_cast<SQLINTEGER>( sql.size() );
 
+    /*
+     *  Bind the single parameter row (if the caller called Bind) before the
+     *  statement runs, so "?" markers are resolved by SQLExecDirect.
+     */
+    if( bind_parameters_.release != nullptr )
+    {
+        Status bind_status = BindFirstParameterRow();
+        if( !bind_status.ok() )
+        {
+            ResetBoundParameters();
+            return ( bind_status );
+        }
+        has_params = true;
+    }
+
     rc = SQLExecDirect( hstmt_, sql_str, sql_len );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return ( Db2MakeStatus(
-            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_EXEC_DIRECT_FAILED ) );
+        Status exec_status = Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_EXEC_DIRECT_FAILED );
+        ResetBoundParameters();
+        return ( exec_status );
+    }
+    if( has_params )
+    {
+        ResetBoundParameters();
     }
 
     /*
@@ -492,6 +630,7 @@ Result<int64_t> Db2Statement::ExecuteQueryImpl( PreparedState& state,
 {
     SQLRETURN rc = SQL_SUCCESS;
     Db2ResultReader* reader = nullptr;
+    bool has_params = false;
 
     (void)state;
 
@@ -515,11 +654,32 @@ Result<int64_t> Db2Statement::ExecuteQueryImpl( PreparedState& state,
         }
     }
 
+    /*
+     *  Bind the single parameter row (if the caller called Bind) before
+     *  SQLExecute, so "?" markers in the prepared statement are resolved.
+     */
+    if( bind_parameters_.release != nullptr )
+    {
+        Status bind_status = BindFirstParameterRow();
+        if( !bind_status.ok() )
+        {
+            ResetBoundParameters();
+            return ( bind_status );
+        }
+        has_params = true;
+    }
+
     rc = SQLExecute( hstmt_ );
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
     {
-        return ( Db2MakeStatus(
-            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_EXECUTE_FAILED ) );
+        Status exec_status = Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_EXECUTE_FAILED );
+        ResetBoundParameters();
+        return ( exec_status );
+    }
+    if( has_params )
+    {
+        ResetBoundParameters();
     }
 
     reader = new Db2ResultReader( hstmt_, connection_->GetControl(), batch_rows_ );
@@ -683,6 +843,13 @@ Result<int64_t> Db2Statement::ExecuteUpdateImpl( QueryState& state )
         }
         ClearBindBuffers();
 
+        /*
+         *  The bind stream is fully consumed; release it so a later execute
+         *  on this statement does not see an exhausted stream.
+         */
+
+        bind_parameters_.release( &bind_parameters_ );
+
         return ( total );
     }
 
@@ -838,6 +1005,13 @@ Result<int64_t> Db2Statement::ExecuteUpdateImpl( PreparedState& state )
             param_schema.release( &param_schema );
         }
         ClearBindBuffers();
+
+        /*
+         *  The bind stream is fully consumed; release it so a later execute
+         *  on this statement does not see an exhausted stream.
+         */
+
+        bind_parameters_.release( &bind_parameters_ );
 
         return ( total );
     }
@@ -1883,6 +2057,16 @@ Result<int64_t> Db2Statement::ExecuteIngestImpl( IngestState& state )
     }
 
     ClearBindBuffers();
+
+    /*
+     *  The bind stream is fully consumed; release it so a later execute on
+     *  this statement does not see an exhausted stream.
+     */
+
+    if( bind_parameters_.release != nullptr )
+    {
+        bind_parameters_.release( &bind_parameters_ );
+    }
 
     return ( total );
 }
