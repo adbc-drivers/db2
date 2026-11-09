@@ -108,6 +108,24 @@ Db2ResultReader::~Db2ResultReader()
 }
 
 /**************************************************************************
+ *  Function Name = SetParamRepeat
+ *  Descriptive Name = Run the statement once per remaining parameter row
+ *  Function = Stores the binder holding the unbound parameter rows and the
+ *             SQL text used to re-execute, so FetchBatch can chain the
+ *             result sets of every bound row into one stream.
+ *  Input = binder — owns the remaining parameter rows and the bind buffers
+ *          sql — ad-hoc SQL text, or empty for a prepared statement
+ *  Output = None
+ *  Return Values = None
+ **************************************************************************/
+void Db2ResultReader::SetParamRepeat( std::unique_ptr<Db2ParamBinder> binder,
+                                      std::string sql )
+{
+    param_binder_ = std::move( binder );
+    repeat_sql_ = std::move( sql );
+}
+
+/**************************************************************************
  *  Function Name = Inspect
  *  Descriptive Name = Schema inspection and column binding
  *  Function = Discovers column count and types, constructs ArrowSchema,
@@ -652,10 +670,66 @@ static int BulkCopyFixedWidth( struct ArrowArray* child,
 }
 
 /**************************************************************************
+ *  Function Name = ExecuteNextParamRow
+ *  Descriptive Name = Execute the statement for the next parameter row
+ *  Function = Closes the finished cursor, binds the next bound parameter row
+ *             and re-executes (SQLExecute when prepared, SQLExecDirect for
+ *             ad-hoc SQL).
+ *  Input = None
+ *  Output = None
+ *  Return Values = Status::Ok() on success, error status otherwise
+ **************************************************************************/
+Status Db2ResultReader::ExecuteNextParamRow()
+{
+    SQLRETURN rc = SQL_SUCCESS;
+    SQLCHAR* sql_str = reinterpret_cast<SQLCHAR*>( repeat_sql_.data() );
+    SQLINTEGER sql_len = static_cast<SQLINTEGER>( repeat_sql_.size() );
+
+    /*
+     *  Close the finished cursor.  The SQLBindCol column bindings and the
+     *  rowset size stay in place, so Inspect() is not repeated.
+     */
+
+    rc = SQLFreeStmt( hstmt_, SQL_CLOSE );
+    if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+    {
+        return ( Db2MakeStatus(
+            ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_CLOSE_CURSOR_FAILED ) );
+    }
+
+    UNWRAP_STATUS( param_binder_->BindNext( hstmt_ ) );
+
+    if( repeat_sql_.empty() )
+    {
+        rc = SQLExecute( hstmt_ );
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            return ( Db2MakeStatus(
+                ADBC_STATUS_IO, SQL_HANDLE_STMT, hstmt_, DB2ADBC_MSG_EXECUTE_FAILED ) );
+        }
+    }
+    else
+    {
+        rc = SQLExecDirect( hstmt_, sql_str, sql_len );
+        if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
+        {
+            return ( Db2MakeStatus( ADBC_STATUS_IO,
+                                    SQL_HANDLE_STMT,
+                                    hstmt_,
+                                    DB2ADBC_MSG_EXEC_DIRECT_FAILED ) );
+        }
+    }
+
+    return ( Status::Ok() );
+}
+
+/**************************************************************************
  *  Function Name = FetchBatch
  *  Descriptive Name = Fetch and populate Arrow array batch
  *  Function = Invokes SQLFetch once per batch and populates Arrow array
- *             children directly from pre-bound column memory.
+ *             children directly from pre-bound column memory.  When the
+ *             result set is exhausted and parameter rows remain, runs the
+ *             statement again for the next row and keeps fetching.
  *  Input = array — ArrowArray to append rows into
  *  Output = array length updated with fetched rows
  *  Return Values = Status::Ok() on success, error status otherwise
@@ -671,9 +745,34 @@ Status Db2ResultReader::FetchBatch( struct ArrowArray* array )
 
     rows_fetched_ = 0;
     rc = SQLFetch( hstmt_ );
+
+    /*
+     *  End of this result set.  If bound parameter rows remain, execute the
+     *  statement again for the next row; a row that returns no data simply
+     *  moves on to the following one.
+     */
+
+    while( rc == SQL_NO_DATA && param_binder_ != nullptr )
+    {
+        bool more_rows = false;
+
+        UNWRAP_STATUS( param_binder_->HasMore( &more_rows ) );
+        if( !more_rows )
+        {
+            break;
+        }
+        UNWRAP_STATUS( ExecuteNextParamRow() );
+        rows_fetched_ = 0;
+        rc = SQLFetch( hstmt_ );
+    } // end while( more parameter rows )
+
     if( rc == SQL_NO_DATA )
     {
         done_ = true;
+        if( param_binder_ != nullptr )
+        {
+            param_binder_->ResetParams( hstmt_ );
+        }
         return ( Status::Ok() );
     }
     if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )

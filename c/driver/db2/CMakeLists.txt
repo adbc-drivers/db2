@@ -135,6 +135,7 @@ add_arrow_lib(adbc_driver_db2
               connection.cc
               get_objects.cc
               statement.cc
+              param_binder.cc
               result_reader.cc
               type_mapping.cc
               error.cc
