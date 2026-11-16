@@ -16,9 +16,9 @@
 #define ADBC_DRIVER_DB2_STATEMENT_H
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <arrow-adbc/adbc.h>
 
@@ -28,6 +28,7 @@
 #include "connection.h"
 #include "db2_odbc.h"
 #include "nanoarrow/nanoarrow.h"
+#include "param_binder.h"
 
 namespace adbc::db2
 {
@@ -91,30 +92,20 @@ class Db2Statement : public adbc::driver::Statement<Db2Statement>
     /// support re-execution after hstmt_ has been transferred to a result reader.
     Status AllocateStatement();
 
-    /// Binds one row from view (at index row_idx) to hstmt_ via SQLBindParameter.
-    /// Keeps bound data alive in the bind_* storage members below.
-    Status BindOneRow( struct ArrowSchema* schema,
-                       struct ArrowArrayView* view,
-                       int64_t row_idx );
-
-    /// Clears all bind storage buffers (call before each SQLExecute).
-    void ClearBindBuffers();
+    /// Moves bind_parameters_ into a new binder and binds its first row to
+    /// hstmt_ for a query.  *binder keeps the remaining rows so the result
+    /// reader can run the query once per row.  Always releases
+    /// bind_parameters_ so a later execute without a Bind starts clean.
+    Status BindQueryParameters( std::unique_ptr<Db2ParamBinder>* binder );
 
     Db2Connection* connection_; ///< non-owning; lifetime managed by AdbcConnection
     SQLHSTMT hstmt_;
     int64_t batch_rows_;
 
-    /*
-     *  Bind storage — keep parameter data alive between SQLBindParameter and
-     *  SQLExecute.  One slot per parameter column; cleared before each row.
-     */
-    std::vector<SQLLEN> bind_indicators_;
-    std::vector<std::string> bind_str_bufs_;
-    std::vector<float> bind_float_bufs_;
-    std::vector<double> bind_double_bufs_;
-    std::vector<SQL_DATE_STRUCT> bind_date_bufs_;
-    std::vector<SQL_TIME_STRUCT> bind_time_bufs_;
-    std::vector<SQL_TIMESTAMP_STRUCT> bind_ts_bufs_;
+    /// Owns the bind buffers for the DML and ingest paths.  Queries use a
+    /// per-execution binder instead, because the result reader outlives this
+    /// statement and must keep its own bind buffers alive.
+    Db2ParamBinder binder_;
 
 }; // end class Db2Statement
 

@@ -235,6 +235,12 @@ static const char DB2ADBC_MSG_BIND_ARRAY_VIEW_FAILED[] =
 static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[] =
     "[Db2] BindParameters: ArrowArrayViewSetArray failed";
 
+static const char DB2ADBC_MSG_BIND_QUERY_NO_ROWS[] =
+    "[Db2] BindParameters: bound parameters contain no rows";
+
+static const char DB2ADBC_MSG_CLOSE_CURSOR_FAILED[] =
+    "[Db2] SQLFreeStmt(SQL_CLOSE) failed between parameter executions";
+
 /*
  * -----------------------------------------------------------------------
  *  statement.cc — ExecuteIngestImpl messages
@@ -242,7 +248,7 @@ static const char DB2ADBC_MSG_BIND_ARRAY_SET_FAILED[] =
  */
 
 static const char DB2ADBC_MSG_DECIMAL_STR_FAILED[] =
-    "[Db2] BindOneRow: ArrowDecimalAppendStringToBuffer failed";
+    "[Db2] BindRow: ArrowDecimalAppendStringToBuffer failed";
 
 static const char DB2ADBC_MSG_INGEST_NO_TABLE[] =
     "[Db2] Ingest: target table name not set";

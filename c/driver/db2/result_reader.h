@@ -26,6 +26,7 @@
 #include "db2_conn_control.h"
 #include "db2_odbc.h"
 #include "nanoarrow/nanoarrow.h"
+#include "param_binder.h"
 #include "type_mapping.h"
 
 namespace adbc::db2
@@ -69,6 +70,13 @@ class Db2ResultReader
                               int64_t batch_size = DB2ADBC_RESULT_BATCH_SIZE );
     ~Db2ResultReader();
 
+    /// Makes the stream run the statement once per remaining bound parameter
+    /// row.  binder holds the unbound rows (and the bind buffers the CLI
+    /// points at); sql is the ad-hoc SQL text to re-run with SQLExecDirect, or
+    /// empty when the statement is prepared and is re-run with SQLExecute.
+    /// The first execution must already have happened.
+    void SetParamRepeat( std::unique_ptr<Db2ParamBinder> binder, std::string sql );
+
     /// Reads column count and names via SQLNumResultCols + SQLDescribeCol,
     /// sets up rowset binding via SQLBindCol and SQLSetStmtAttr.
     /// Must be called before ExportStream.
@@ -95,6 +103,9 @@ class Db2ResultReader
     /// Fetches up to batch_size_ rows into array.
     Status FetchBatch( struct ArrowArray* array );
 
+    /// Closes the cursor, binds the next parameter row and re-executes.
+    Status ExecuteNextParamRow();
+
     SQLHSTMT hstmt_;
     std::shared_ptr<Db2ConnControl> control_;
     SQLSMALLINT col_count_;
@@ -112,6 +123,13 @@ class Db2ResultReader
 
     /// Scratch buffer for transcoded UTF-8 output (DB2ADBC_UTF8_BUF_LEN bytes).
     std::vector<char> utf8_buf_;
+
+    /// Remaining parameter rows to execute after the current result set, or
+    /// null for a single execution.
+    std::unique_ptr<Db2ParamBinder> param_binder_;
+
+    /// Ad-hoc SQL for re-execution; empty when the statement is prepared.
+    std::string repeat_sql_;
 
 }; // end class Db2ResultReader
 
