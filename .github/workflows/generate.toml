@@ -19,7 +19,7 @@ private = false
 
 [lang.script]
 subdir = "."
-exclude-platforms = ["linux_arm64"]
+exclude-platforms = ["linux_arm64", "windows_arm64"]
 
 [lang.script.test]
 service-name = "db2-test"
@@ -32,7 +32,3 @@ vendor-version = "latest"
 # Visual Studio 2026 support requires CMake 4.2.
 cmake = ">=4.2,<5"
 ninja = "*"
-
-[validation.extra-pypi-dependencies]
-adbc-driver-manager = ">=1.0.0"
-pyarrow = ">=14.0.1"
