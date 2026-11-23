@@ -1,0 +1,298 @@
+# Copyright (c) 2026 ADBC Drivers Contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#         http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Package the Python wheels around a PRE-BUILT native driver taken from the
+# public ADBC driver CDN, instead of compiling the driver on the runner
+# (compare python_release.yml, which builds from source).
+#
+# The CDN serves an index at <CDN>/index.yaml.  For every driver it lists the
+# versions, the per-platform tarball URL and a sha256.  A tarball contains
+# libadbc_driver_<driver>.{so,dylib,dll} (+ .sig, LICENSE, NOTICE, MANIFEST).
+# This workflow looks the tarball up in that index, verifies the sha256,
+# renames the library to the name adbc_driver_ibm_db2 loads, and builds one
+# wheel per platform.
+#
+# driver = db2      the real thing, once the Db2 driver is on the CDN.
+# driver = quack    TEST ONLY.  Uses another driver's binary just to exercise
+#                   download -> package -> wheel -> TestPyPI.  Such a wheel
+#                   cannot talk to Db2.  Always set wheel_version to a dev
+#                   version (for example 1.1.4.dev1) so it can never be
+#                   mistaken for a release.
+#
+# Publishing (optional, TestPyPI only) needs a Trusted Publisher on
+# test.pypi.org for THIS workflow file name and the "testpypi" Environment.
+
+name: Package IBM Db2 ADBC Python Wheels from CDN
+
+on:
+  workflow_dispatch:
+    inputs:
+      driver:
+        description: "CDN driver to package (quack is for pipeline tests only)"
+        required: true
+        type: choice
+        options:
+          - db2
+          - quack
+        default: db2
+      native_version:
+        description: "Driver version on the CDN, as listed in index.yaml (for example v0.1.0)"
+        required: true
+        type: string
+      wheel_version:
+        description: "Override the wheel version (for example 1.1.4.dev1). Empty keeps python/pyproject.toml."
+        required: false
+        type: string
+        default: ""
+      publish_to_testpypi:
+        description: "Upload the wheels to TestPyPI after packaging"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CDN_BASE_URL: https://dbc-cdn.columnar.tech
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # platform  = platform name used by the CDN index
+          # ext       = library extension inside the tarball
+          # host_platform = wheel platform tag (empty = the runner's own)
+          - os: ubuntu-latest
+            platform: linux_amd64
+            ext: so
+            host_platform: manylinux_2_28_x86_64
+
+          - os: macos-latest
+            platform: macos_arm64
+            ext: dylib
+            host_platform: macosx-15.0-arm64
+
+          - os: windows-latest
+            platform: windows_amd64
+            ext: dll
+            host_platform: ""
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.11"
+
+      # The Linux and macOS libraries are not CPython extensions, but setup.py
+      # still stamps the wheel with the platform tag.  PyPI rejects a bare
+      # linux_x86_64 tag, and the macOS dylib is arm64 only, so set both here.
+      # NOTE: the manylinux tag is asserted, not verified with auditwheel.
+      - name: Set wheel platform tag
+        if: matrix.host_platform != ''
+        env:
+          HOST_PLATFORM: ${{ matrix.host_platform }}
+        run: |
+          echo "_PYTHON_HOST_PLATFORM=${HOST_PLATFORM}" >> "$GITHUB_ENV"
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download native driver from the CDN and verify it
+        env:
+          DRIVER: ${{ inputs.driver }}
+          VERSION: ${{ inputs.native_version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip pyyaml
+          python - <<'PY'
+          import hashlib, os, tarfile, urllib.request
+          import yaml
+
+          base = os.environ["CDN_BASE_URL"].rstrip("/")
+          driver = os.environ["DRIVER"]
+          version = os.environ["VERSION"]
+          platform = os.environ["PLATFORM"]
+
+          with urllib.request.urlopen(f"{base}/index.yaml", timeout=60) as r:
+              index = yaml.safe_load(r)
+
+          entry = next((d for d in index["drivers"] if d["path"] == driver), None)
+          if entry is None:
+              raise SystemExit(f"driver '{driver}' is not in the CDN index")
+
+          wanted = version.lstrip("v")
+          pkg = next(
+              (p for p in entry["pkginfo"] if str(p["version"]).lstrip("v") == wanted),
+              None,
+          )
+          if pkg is None:
+              have = [str(p["version"]) for p in entry["pkginfo"]]
+              raise SystemExit(f"{driver} {version} not on the CDN; available: {have}")
+
+          item = next((p for p in pkg["packages"] if p["platform"] == platform), None)
+          if item is None:
+              have = [p["platform"] for p in pkg["packages"]]
+              raise SystemExit(f"{driver} {version} has no {platform}; available: {have}")
+
+          url = f"{base}/{item['url']}"
+          print("Downloading", url)
+          os.makedirs("downloaded", exist_ok=True)
+          archive = os.path.join("downloaded", os.path.basename(item["url"]))
+          urllib.request.urlretrieve(url, archive)
+
+          expected = item["hash"].split(":", 1)[1]
+          with open(archive, "rb") as f:
+              actual = hashlib.sha256(f.read()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"sha256 mismatch: expected {expected}, got {actual}")
+          print("sha256 OK:", actual)
+
+          os.makedirs("extracted", exist_ok=True)
+          with tarfile.open(archive) as t:
+              t.extractall("extracted", filter="data")
+          PY
+          ls -lh extracted/
+
+      - name: Stage native driver into the Python package
+        env:
+          DRIVER: ${{ inputs.driver }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          set -euo pipefail
+          # adbc_driver_ibm_db2._driver_path() looks for libadbc_driver_db2.<ext>.
+          cp "extracted/libadbc_driver_${DRIVER}.${EXT}" \
+             "python/adbc_driver_ibm_db2/libadbc_driver_db2.${EXT}"
+          ls -lh python/adbc_driver_ibm_db2/
+
+      - name: Override wheel version
+        if: inputs.wheel_version != ''
+        env:
+          WHEEL_VERSION: ${{ inputs.wheel_version }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${WHEEL_VERSION}" =~ ^[0-9]+(\.[0-9]+)*((a|b|rc)[0-9]+)?(\.dev[0-9]+)?$ ]]; then
+            echo "wheel_version '${WHEEL_VERSION}' is not a simple PEP 440 version"
+            exit 1
+          fi
+          python - <<'PY'
+          import os, re, pathlib
+          v = os.environ["WHEEL_VERSION"]
+          for path, pattern, repl in (
+              ("python/pyproject.toml", r'(?m)^(version\s*=\s*)".*"', rf'\1"{v}"'),
+              ("python/adbc_driver_ibm_db2/_version.py", r'(?m)^(__version__\s*=\s*)".*"', rf'\1"{v}"'),
+          ):
+              p = pathlib.Path(path)
+              new, n = re.subn(pattern, repl, p.read_text())
+              if n != 1:
+                  raise SystemExit(f"could not set the version in {path}")
+              p.write_text(new)
+          PY
+          grep -n '^version' python/pyproject.toml
+
+      - name: Build platform-specific Python wheel
+        run: |
+          set -euo pipefail
+          python -m pip install build wheel
+          python -m build --wheel --outdir dist python/
+          ls -lh dist/
+
+      - name: Validate generated wheel
+        run: |
+          set -euo pipefail
+          python -m pip install twine
+          python -m twine check dist/*.whl
+          python -m wheel unpack dist/*.whl --dest wheel-inspected
+          find wheel-inspected -type f
+
+      - name: Upload platform wheel
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: db2-adbc-wheel-${{ matrix.platform }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  collect-wheels:
+    name: Collect all three platform wheels
+    needs: package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all platform wheels
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          pattern: db2-adbc-wheel-*
+          path: all-wheels
+          merge-multiple: true
+
+      - name: Display generated wheels
+        run: |
+          ls -lh all-wheels/
+          COUNT=$(find all-wheels -maxdepth 1 -name "*.whl" | wc -l)
+          if [ "$COUNT" -ne 3 ]; then
+            echo "Expected 3 wheels, but found $COUNT"
+            exit 1
+          fi
+
+      - name: Upload combined wheel artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: db2-adbc-all-platform-wheels
+          path: all-wheels/*.whl
+          if-no-files-found: error
+
+  # TestPyPI only.  Needs a Trusted Publisher on test.pypi.org for the workflow
+  # file python_cdn_wheels.yml and the "testpypi" Environment.
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: collect-wheels
+    if: inputs.publish_to_testpypi
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/adbc-driver-ibm-db2
+    permissions:
+      id-token: write
+    steps:
+      - name: Download combined wheels
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: db2-adbc-all-platform-wheels
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
