@@ -273,7 +273,7 @@ jobs:
           if-no-files-found: error
 
   # TestPyPI only.  Needs a Trusted Publisher on test.pypi.org for the workflow
-  # file python_cdn_wheels.yml and the "testpypi" Environment.
+  # file python-package-from-cdn.yml and the "testpypi" Environment.
   publish-testpypi:
     name: Publish to TestPyPI
     needs: collect-wheels
