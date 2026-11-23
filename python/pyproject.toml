@@ -30,7 +30,7 @@ build-backend = "setuptools.build_meta"
 # ---------------------------------------------------------------------------
 [project]
 name            = "adbc-driver-ibm-db2"
-version         = "1.1.4"
+version         = "1.0.0"
 description     = "ADBC driver for IBM Db2"
 readme          = "README.md"
 license         = "Apache-2.0"
