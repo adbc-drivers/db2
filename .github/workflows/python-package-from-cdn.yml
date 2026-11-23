@@ -13,8 +13,7 @@
 # limitations under the License.
 
 # Package the Python wheels around a PRE-BUILT native driver taken from the
-# public ADBC driver CDN, instead of compiling the driver on the runner
-# (compare python_release.yml, which builds from source).
+# public ADBC driver CDN, instead of compiling the driver on the runner.
 #
 # The CDN serves an index at <CDN>/index.yaml.  For every driver it lists the
 # versions, the per-platform tarball URL and a sha256.  A tarball contains
@@ -23,40 +22,33 @@
 # renames the library to the name adbc_driver_ibm_db2 loads, and builds one
 # wheel per platform.
 #
-# driver = db2      the real thing, once the Db2 driver is on the CDN.
-# driver = quack    TEST ONLY.  Uses another driver's binary just to exercise
-#                   download -> package -> wheel -> TestPyPI.  Such a wheel
-#                   cannot talk to Db2.  Always set wheel_version to a dev
-#                   version (for example 1.1.4.dev1) so it can never be
-#                   mistaken for a release.
+# The driver taken from the CDN is "db2" (see DRIVER in the env block below).
 #
-# Publishing (optional, TestPyPI only) needs a Trusted Publisher on
-# test.pypi.org for THIS workflow file name and the "testpypi" Environment.
+# Publishing is optional.  TestPyPI needs a Trusted Publisher on test.pypi.org
+# and the PyPI one needs a Trusted Publisher on pypi.org, both for THIS
+# workflow file name and the "testpypi" / "pypi" Environments.
 
 name: Package IBM Db2 ADBC Python Wheels from CDN
 
 on:
   workflow_dispatch:
     inputs:
-      driver:
-        description: "CDN driver to package (quack is for pipeline tests only)"
-        required: true
-        type: choice
-        options:
-          - db2
-          - quack
-        default: db2
       native_version:
         description: "Driver version on the CDN, as listed in index.yaml (for example v0.1.0)"
         required: true
         type: string
       wheel_version:
-        description: "Override the wheel version (for example 1.1.4.dev1). Empty keeps python/pyproject.toml."
+        description: "Override the wheel version (for example 1.0.1.dev1). Empty keeps python/pyproject.toml."
         required: false
         type: string
         default: ""
       publish_to_testpypi:
         description: "Upload the wheels to TestPyPI after packaging"
+        required: true
+        type: boolean
+        default: false
+      publish_to_pypi:
+        description: "Upload the wheels to the real PyPI (needs approval). If this run was started from a tag, a GitHub Release is created for it."
         required: true
         type: boolean
         default: false
@@ -74,10 +66,34 @@ defaults:
 
 env:
   CDN_BASE_URL: https://dbc-cdn.columnar.tech
+  # Name of the driver in the CDN index (its "path" entry).
+  DRIVER: db2
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Gate: verify the actor is an authorised maintainer before any work starts.
+  # Update AUTHORIZED_USERS when the maintainer list changes.
+  # ---------------------------------------------------------------------------
+  authorize:
+    name: Authorize Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check authorization
+        env:
+          ACTOR: ${{ github.actor }}
+        run: |
+          AUTHORIZED_USERS="ShubhamKapoor992,iawanish,hdm-db2-eco-system"
+          echo "Triggered by: $ACTOR"
+          if [[ ",${AUTHORIZED_USERS}," == *",${ACTOR},"* ]]; then
+            echo "✅ $ACTOR is authorized"
+          else
+            echo "❌ $ACTOR is not in the authorized list: $AUTHORIZED_USERS"
+            exit 1
+          fi
+
   package:
     name: Package ${{ matrix.platform }}
+    needs: authorize
 
     strategy:
       fail-fast: false
@@ -89,7 +105,7 @@ jobs:
           - os: ubuntu-latest
             platform: linux_amd64
             ext: so
-            host_platform: manylinux_2_28_x86_64
+            host_platform: ""
 
           - os: macos-latest
             platform: macos_arm64
@@ -114,10 +130,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      # The Linux and macOS libraries are not CPython extensions, but setup.py
-      # still stamps the wheel with the platform tag.  PyPI rejects a bare
-      # linux_x86_64 tag, and the macOS dylib is arm64 only, so set both here.
-      # NOTE: the manylinux tag is asserted, not verified with auditwheel.
+      # The macOS dylib is arm64 only, so tag the wheel arm64 instead of the
+      # runner's universal2.  Linux is tagged by auditwheel further down, and
+      # Windows keeps its own tag.
       - name: Set wheel platform tag
         if: matrix.host_platform != ''
         env:
@@ -130,7 +145,6 @@ jobs:
 
       - name: Download native driver from the CDN and verify it
         env:
-          DRIVER: ${{ inputs.driver }}
           VERSION: ${{ inputs.native_version }}
           PLATFORM: ${{ matrix.platform }}
         run: |
@@ -187,7 +201,6 @@ jobs:
 
       - name: Stage native driver into the Python package
         env:
-          DRIVER: ${{ inputs.driver }}
           EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
@@ -228,6 +241,29 @@ jobs:
           python -m build --wheel --outdir dist python/
           ls -lh dist/
 
+      # PyPI rejects a bare linux_x86_64 wheel.  auditwheel inspects the shared
+      # library and re-tags the wheel manylinux_2_28 only if the library really
+      # works there; otherwise this step fails.  It runs in the same pinned
+      # manylinux image the old source build used.  libdb2 is excluded because
+      # it is supplied at runtime by the ibm_db dependency (_preload_clidriver).
+      - name: Repair Linux wheel with auditwheel (manylinux_2_28)
+        if: runner.os == 'Linux'
+        env:
+          MANYLINUX_IMAGE: quay.io/pypa/manylinux_2_28_x86_64@sha256:7e41b1c7fd64dfc69703a1124b43c404382973ee06ec5d764b85c34d2221fded
+        run: |
+          set -euo pipefail
+          mkdir -p dist-raw
+          mv dist/*.whl dist-raw/
+          docker run --rm -v "${PWD}:/work" -w /work "${MANYLINUX_IMAGE}" bash -euc '
+            PYBIN=/opt/python/cp311-cp311/bin
+            "${PYBIN}/pip" install --quiet auditwheel
+            "${PYBIN}/auditwheel" repair dist-raw/*.whl \
+              --plat manylinux_2_28_x86_64 \
+              --exclude "libdb2*" \
+              -w dist/
+          '
+          ls -lah dist/
+
       - name: Validate generated wheel
         run: |
           set -euo pipefail
@@ -242,6 +278,84 @@ jobs:
           name: db2-adbc-wheel-${{ matrix.platform }}
           path: dist/*.whl
           if-no-files-found: error
+
+  # Install the per-platform wheel on every supported Python and run the offline
+  # test-suite in python/tests against the INSTALLED wheel (not the source tree).
+  # Publishing waits for this job.
+  test-wheels:
+    name: Test Wheel (${{ matrix.os }} / Python ${{ matrix.python-version }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: ubuntu-latest
+            artifact: db2-adbc-wheel-linux_amd64
+          - os: macos-latest
+            artifact: db2-adbc-wheel-macos_arm64
+          - os: windows-latest
+            artifact: db2-adbc-wheel-windows_amd64
+    steps:
+      # Only the tests are needed from the repository.
+      - name: Check out tests
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: python/tests
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # The Db2 CLI driver (from ibm_db) links against libxml2.so.2 and libpam.
+      # Ubuntu 26 ships libxml2 under a new soname, so add a compat symlink.
+      - name: Install Db2 runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          if apt-cache show libxml2-16 >/dev/null 2>&1; then
+            XML_PKG="libxml2-16"
+          else
+            XML_PKG="libxml2"
+          fi
+          sudo apt-get install -y libpam0g "${XML_PKG}"
+          if [[ ! -e /usr/lib/x86_64-linux-gnu/libxml2.so.2 ]]; then
+            LIBXML2_SO=$(find /usr/lib -name 'libxml2*.so.*' ! -name 'libxml2.so.2' ! -type l | head -1)
+            echo "Real libxml2: ${LIBXML2_SO:-not found}"
+            if [[ -n "$LIBXML2_SO" ]]; then
+              sudo ln -sf "$LIBXML2_SO" /usr/lib/x86_64-linux-gnu/libxml2.so.2
+              sudo ldconfig
+            fi
+          fi
+
+      - name: Download wheel
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/
+
+      - name: Install wheel and test dependencies
+        run: |
+          ls -lah dist/
+          python -m pip install --upgrade pip
+          pip install pytest
+          pip install "$(ls dist/*.whl)[dbapi]"
+
+      # Run from a copy outside the checkout so Python imports the installed
+      # wheel, never the python/adbc_driver_ibm_db2 source directory.
+      - name: Run tests against the installed wheel
+        env:
+          TEST_DIR: ${{ runner.temp }}/wheel-tests
+        run: |
+          mkdir -p "$TEST_DIR"
+          cp python/tests/*.py "$TEST_DIR/"
+          cd "$TEST_DIR"
+          python -c "import adbc_driver_ibm_db2 as d; print(d.__version__, d.__file__)"
+          python -m pytest -v -p no:cacheprovider --rootdir="$TEST_DIR" .
 
   collect-wheels:
     name: Collect all three platform wheels
@@ -276,7 +390,7 @@ jobs:
   # file python-package-from-cdn.yml and the "testpypi" Environment.
   publish-testpypi:
     name: Publish to TestPyPI
-    needs: collect-wheels
+    needs: [collect-wheels, test-wheels]
     if: inputs.publish_to_testpypi
     runs-on: ubuntu-latest
     environment:
@@ -296,3 +410,69 @@ jobs:
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/
+
+  # ---------------------------------------------------------------------------
+  # Publish to production PyPI.  Requires a GitHub Environment named "pypi" with
+  # a PyPI Trusted Publisher configured for https://pypi.org (OIDC, no API
+  # token) for the workflow file python-package-from-cdn.yml.
+  # Release approval: add Required reviewers to the "pypi" Environment.
+  # ---------------------------------------------------------------------------
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [collect-wheels, test-wheels]
+    if: inputs.publish_to_pypi
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/adbc-driver-ibm-db2
+    permissions:
+      id-token: write
+    steps:
+      - name: Download combined wheels
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: db2-adbc-all-platform-wheels
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: dist/
+
+  # ---------------------------------------------------------------------------
+  # Attach the built wheels to the EXISTING GitHub Release of the tag this run
+  # was started from (pick the tag in "Use workflow from").
+  #   - It never creates a tag or a release and never edits the notes.
+  #   - It fails if the release for the tag does not exist yet, so create and
+  #     publish the release first.
+  #   - It runs only when started from a tag, and only after the PyPI upload
+  #     succeeded.
+  # GITHUB_TOKEN is created by GitHub for each run; nothing to configure.
+  # ---------------------------------------------------------------------------
+  github-release:
+    name: Attach wheels to GitHub Release
+    needs: publish-pypi
+    if: inputs.publish_to_pypi && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download combined wheels
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: db2-adbc-all-platform-wheels
+          path: dist/
+
+      - name: Upload wheels to the existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -lah dist/
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "No GitHub Release exists for tag '$RELEASE_TAG'. Create it first, then re-run."
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" dist/* --clobber
