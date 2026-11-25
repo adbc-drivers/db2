@@ -19,3 +19,6 @@ license = "Apache-2.0"
 
 [ADBC]
 version = "v1.1.0"
+
+[PostInstall]
+messages = ["To use this driver, you must install IBM's Db2 CLI driver (clidriver) and make its libraries available in your .so/.dylib/.dll import path. See https://adbc-drivers.org/drivers/db2/#installing-the-db2-cli-driver"]
