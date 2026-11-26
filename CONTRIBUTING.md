@@ -107,9 +107,8 @@ Before submitting a pull request, ensure all tests pass:
 build/c/driver/db2/adbc-driver-db2-test
 
 # 2. Run live ADBC validation against a local test instance
-export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --detach --wait db2-test
-export ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh)"
+export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP'
 build/c/driver/db2/adbc-driver-db2-validation-test
 
 # 3. Run benchmarks

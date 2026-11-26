@@ -46,15 +46,11 @@ python -m pip install "adbc-driver-ibm-db2[dbapi]"
 
 ### 2. Run a Query
 
-Set `DB2_URI` to your Db2 CLI connection string. It should include the database, host, port, user and password for your instance.
-
 ```python
-import os
-
 import adbc_driver_ibm_db2
 import pyarrow as pa
 
-uri = os.environ["DB2_URI"]
+uri = "DATABASE=testdb;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP;UID=db2inst1;PWD=password"
 
 with adbc_driver_ibm_db2.connect(uri) as conn:
     with conn.cursor() as cur:
@@ -145,11 +141,11 @@ with adbc_driver_ibm_db2.connect(
 Connect securely to SSL-enabled Db2 instances using server certificates (`.arm`) or IBM GSKit key databases (`.kdb`):
 
 ```python
-import os
-
 import adbc_driver_ibm_db2
 
-ssl_uri = os.environ["DB2_URI"]  # Use the server's TLS listener port.
+ssl_uri = (
+    "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
+)
 
 conn = adbc_driver_ibm_db2.connect(
     ssl_uri,
@@ -280,7 +276,6 @@ pixi run make
 bash ci/scripts/run-local-tests.sh unit
 
 # Start Db2, then run all C++ tests against it.
-export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --detach --wait db2-test
 bash ci/scripts/run-local-tests.sh all
 docker compose down --volumes
@@ -295,11 +290,9 @@ Clidriver is required at runtime and is not bundled in native driver packages.
 The shared library is placed in `build/libadbc_driver_db2.so` (`.dylib` on
 macOS, `.dll` on Windows). CMake trees are separated by build mode and target.
 The local runner supports `unit`, `validate` (C++ ADBC validation), `cpp`/`all`
-(all C++ suites), and `build`. Keep `DB2INST1_PASSWORD` in the same shell for
-the lifetime of the Compose instance. Its port is bound to `127.0.0.1`.
-Set `ADBC_DB2_TEST_URI` to use another database. For a local TLS keystore,
-set `DB2_SSL_KEYDB_PW` when creating it and reuse that value when reopening it.
-The local runner accepts `DB2_USE_SSL` and `DB2_SSL_CERT` for the Compose instance.
+(all C++ suites), and `build`. Live tests use the local Compose instance at
+`127.0.0.1` by default. Set `ADBC_DB2_TEST_URI` to use another database.
+The local runner accepts `DB2_USE_SSL` and `DB2_SSL_CERT`.
 
 For native package builds and checks on Linux:
 
@@ -354,9 +347,8 @@ the DLL is under `build/cmake/c/driver/db2/Debug/`.
 To run the integration and C++ validation suites on Linux:
 
 ```bash
-export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --detach --wait db2-test
-export ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh)"
+export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP'
 ctest --test-dir build/cmake -L '^driver-db2-(integration|validation)$' --output-on-failure
 docker compose down --volumes
 ```

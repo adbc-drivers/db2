@@ -61,7 +61,6 @@ See README.md for macOS/Windows adjustments and live CTest commands.
 **Start a local Db2 instance (Docker):**
 
 ```bash
-export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --wait --detach db2-test
 ```
 

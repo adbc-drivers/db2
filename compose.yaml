@@ -21,7 +21,7 @@ services:
     environment:
       LICENSE: accept
       DB2INSTANCE: db2inst1
-      DB2INST1_PASSWORD: "${DB2INST1_PASSWORD:?Set DB2INST1_PASSWORD for the test instance}"
+      DB2INST1_PASSWORD: password
       DBNAME: testdb
     healthcheck:
       # Db2 accepts connections before setup finishes restarting the instance.

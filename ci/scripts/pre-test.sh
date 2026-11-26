@@ -28,16 +28,13 @@ export IBM_DB_HOME="$cli_home"
 cli_env="$("${repo_root}/ci/scripts/ibm-db-env.sh")"
 eval "$cli_env"
 
-if [[ "$platform" == linux && "$service" == db2-test && "${GITHUB_ACTIONS:-false}" == true && -z "${DB2_URI:-}" ]]; then
-  DB2_URI="$("$repo_root/ci/scripts/db2-test-uri.sh")"
+if [[ "$platform" == linux && "$service" == db2-test && "${GITHUB_ACTIONS:-false}" == true ]]; then
+  export DB2_URI="${DB2_URI:-DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP}"
 fi
 
-override_file="$(mktemp "${repo_root}/.env.override.XXXXXX")"
-trap 'rm -f "$override_file"' EXIT
 {
   printf '%s\n' "$cli_env"
   if [[ -n "${DB2_URI:-}" ]]; then
     printf 'export DB2_URI=%q\n' "$DB2_URI"
   fi
-} > "$override_file"
-mv -f "$override_file" "${repo_root}/.env.override"
+} > "${repo_root}/.env.override"

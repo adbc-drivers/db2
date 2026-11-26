@@ -48,14 +48,10 @@ pip install adbc-driver-ibm-db2
 
 ## Quick start
 
-Set `DB2_URI` to the connection string for your Db2 instance.
-
 ```python
-import os
-
 import adbc_driver_ibm_db2
 
-conn_str = os.environ["DB2_URI"]
+conn_str = "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
 conn = adbc_driver_ibm_db2.connect(conn_str)
 
 with conn.cursor() as cur:
@@ -107,12 +103,10 @@ with adbc_driver_ibm_db2.connect(conn_str) as conn:
 Pass the SSL settings through `db_kwargs` using `DatabaseOptions`:
 
 ```python
-import os
-
 from adbc_driver_ibm_db2 import DatabaseOptions, connect
 
 conn = connect(
-    os.environ["DB2_URI"],  # Use the server's TLS listener port.
+    "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP",
     db_kwargs={
         DatabaseOptions.SSL_SECURITY: "SSL",
         DatabaseOptions.SSL_SERVER_CERT: "/path/to/server.arm",
