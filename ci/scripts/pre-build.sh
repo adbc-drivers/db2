@@ -37,6 +37,12 @@ fi
 IBM_DB_HOME="$cli_home" "${repo_root}/ci/scripts/ibm-db-env.sh" > "${repo_root}/.env.build"
 
 if [[ "$2" == linux && "${GITHUB_ACTIONS:-false}" == true ]]; then
+  # The Compose service and its clients run in separate steps of the same job.
+  if [[ "$1" == test && -z "${DB2INST1_PASSWORD:-}" ]]; then
+    test_password="$(openssl rand -hex 16)"
+    printf '::add-mask::%s\n' "$test_password"
+    printf 'DB2INST1_PASSWORD=%s\n' "$test_password" >> "$GITHUB_ENV"
+  fi
   sudo apt-get update
   # libxml2 was renamed to libxml2-16 in Ubuntu 26.04 (Resolute).
   # libpam0g is unchanged across Ubuntu 24 and 26.

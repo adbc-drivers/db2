@@ -1,3 +1,19 @@
+<!--
+  Copyright (c) 2026 ADBC Drivers Contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
 # AGENTS.md
 
 This file provides guidance to agents when working with code in this repository.
@@ -45,6 +61,7 @@ See README.md for macOS/Windows adjustments and live CTest commands.
 **Start a local Db2 instance (Docker):**
 
 ```bash
+export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --wait --detach db2-test
 ```
 
@@ -58,7 +75,7 @@ New driver classes subclass the CRTP bases in `c/driver/framework/`:
 - `adbc::driver::Statement<Derived>` — see `c/driver/framework/statement.h`
 
 **The PostgreSQL driver is the PRIMARY pattern reference for all new files.**
-Path: `~/Documents/Arrow_adbc/arrow-adbc/c/driver/postgresql/`
+Use the [PostgreSQL driver in Apache Arrow ADBC](https://github.com/apache/arrow-adbc/tree/main/c/driver/postgresql).
 - Read it first for class structure, framework wiring, and lifecycle patterns
 - Do NOT copy its code — write Db2-specific code from scratch using the pattern
 - No other reference source should be consulted unless the user explicitly instructs it

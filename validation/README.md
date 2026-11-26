@@ -27,13 +27,14 @@ Run these commands from the repository root:
 2. Start the test database:
 
    ```shell
+   export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
    docker compose up --detach --wait db2-test
    ```
 
 3. Configure the connection and CLI library environment (Linux):
 
    ```shell
-   export DB2_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP'
+   export DB2_URI="$(ci/scripts/db2-test-uri.sh)"
    export IBM_DB_HOME="$(ci/scripts/acquire-clidriver.sh linux amd64)"
    eval "$(ci/scripts/ibm-db-env.sh)"
    ```

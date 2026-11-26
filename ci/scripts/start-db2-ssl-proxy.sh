@@ -46,7 +46,7 @@ echo "Starting ${PROXY_NAME}: localhost:${HOST_PORT} -> ${CONTAINER}:${CONTAINER
 docker run -d \
   --name "$PROXY_NAME" \
   --platform linux/amd64 \
-  -p "${HOST_PORT}:${HOST_PORT}" \
+  -p "127.0.0.1:${HOST_PORT}:${HOST_PORT}" \
   "$PROXY_IMAGE" \
   "TCP-LISTEN:${HOST_PORT},fork,reuseaddr" "TCP:${DB2_IP}:${CONTAINER_PORT}"
 

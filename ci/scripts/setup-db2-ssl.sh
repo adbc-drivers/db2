@@ -17,6 +17,7 @@
 # server certificate for client connections.
 #
 # Usage:
+#   Set DB2_SSL_KEYDB_PW to the password for the new or existing keystore.
 #   bash ci/scripts/setup-db2-ssl.sh [container_name]
 #
 # Then publish the SSL port to the host:
@@ -25,7 +26,7 @@
 set -euo pipefail
 
 CONTAINER="${1:-db2server}"
-KEYDB_PW="${DB2_SSL_KEYDB_PW:-Password123}"
+KEYDB_PW="${DB2_SSL_KEYDB_PW:?Set DB2_SSL_KEYDB_PW for this test keystore}"
 CERT_LABEL="${DB2_SSL_CERT_LABEL:-db2ssl}"
 HOST_CERT="${DB2_SSL_HOST_CERT:-$HOME/ssl/db2server.arm}"
 

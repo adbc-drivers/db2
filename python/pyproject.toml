@@ -18,7 +18,8 @@
 #   - Bundles the prebuilt C++ driver (.dylib / .so / .dll) inside the wheel
 #   - Auto-discovers IBM Db2 clidriver from the active Python environment (ibm_db)
 #
-# Build a wheel:
+# Build a wheel from the repository root:
+#   pixi run make
 #   python -m build --wheel python/ -o dist/
 
 [build-system]
@@ -34,6 +35,7 @@ version         = "1.0.0"
 description     = "ADBC driver for IBM Db2"
 readme          = "README.md"
 license         = "Apache-2.0"
+license-files   = ["LICENSE.txt", "NOTICE.txt"]
 requires-python = ">=3.11"
 keywords        = ["adbc", "db2", "ibm", "arrow", "database"]
 classifiers     = [

@@ -20,6 +20,7 @@ correctly and that the bundled native driver can be found and loaded, which is
 what the release workflow must prove before anything is published.
 """
 
+import ctypes
 import importlib.metadata
 import os
 import sys
@@ -40,6 +41,21 @@ UNREACHABLE_URI = (
 def test_version_matches_package_metadata():
     assert adbc_driver_ibm_db2.__version__ == importlib.metadata.version(
         "adbc-driver-ibm-db2"
+    )
+
+
+def test_wheel_includes_license_and_notice():
+    dist = importlib.metadata.distribution("adbc-driver-ibm-db2")
+    assert set(dist.metadata.get_all("License-File") or ()) == {
+        "LICENSE.txt",
+        "NOTICE.txt",
+    }
+    license_text = dist.read_text("licenses/LICENSE.txt")
+    assert license_text and "END OF TERMS AND CONDITIONS" in license_text
+    assert "Victor Zverovich" in license_text
+    assert "Copyright 2021 The simdutf authors" in license_text
+    assert "The Apache Software Foundation" in (
+        dist.read_text("licenses/NOTICE.txt") or ""
     )
 
 
@@ -71,6 +87,7 @@ def test_bundled_driver_is_in_the_installed_package(monkeypatch):
     # The library must sit next to the module, i.e. inside the wheel.
     package_dir = os.path.dirname(os.path.abspath(adbc_driver_ibm_db2.__file__))
     assert os.path.dirname(os.path.abspath(path)) == package_dir
+    assert ctypes.CDLL(path).AdbcDriverDb2Init
 
 
 def test_driver_env_override(monkeypatch, tmp_path):

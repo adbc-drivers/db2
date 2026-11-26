@@ -44,15 +44,18 @@ cli_env="$(ci/scripts/ibm-db-env.sh)"
 eval "$cli_env"
 build_dir="${repo_root}/build/ci-test-${platform}-${arch}"
 
-if [[ "$mode" != unit ]]; then
-  export ADBC_DB2_TEST_URI="${ADBC_DB2_TEST_URI:-DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP}"
+if [[ "$mode" != unit && -z "${ADBC_DB2_TEST_URI:-}" ]]; then
   if [[ "${DB2_USE_SSL:-0}" =~ ^(1|true|yes)$ ]]; then
     if [[ ! -f "${DB2_SSL_CERT:-}" ]]; then
       printf 'DB2_USE_SSL requires DB2_SSL_CERT pointing to the server certificate\n' >&2
       exit 1
     fi
-    export ADBC_DB2_TEST_URI="DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50001;PROTOCOL=TCPIP;SECURITY=SSL;SSLServerCertificate=${DB2_SSL_CERT}"
+    ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh "${DB2_SSL_HOST_PORT:-50001}")"
+    ADBC_DB2_TEST_URI+=";SECURITY=SSL;SSLServerCertificate=${DB2_SSL_CERT}"
+  else
+    ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh)"
   fi
+  export ADBC_DB2_TEST_URI
 fi
 case "$mode" in
   unit) label='^driver-db2$' ;;

@@ -1,3 +1,19 @@
+<!--
+  Copyright (c) 2026 ADBC Drivers Contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
 # Contributing to the IBM Db2 ADBC Driver
 
 Thank you for your interest in contributing to the IBM Db2 ADBC driver! This project adheres to both the [Apache Arrow ADBC](https://arrow.apache.org/adbc/) driver standards and IBM Db2 CLI best practices.
@@ -6,7 +22,14 @@ Thank you for your interest in contributing to the IBM Db2 ADBC driver! This pro
 
 ## Code of Conduct
 
-Contributors are expected to adhere to the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md).
+Contributors follow the [Code of Conduct](https://github.com/adbc-drivers/db2?tab=coc-ov-file#readme).
+
+## Reporting issues
+
+Report bugs and request features in the [issue tracker](https://github.com/adbc-drivers/db2/issues).
+For bugs, include the driver version, operating system and steps to reproduce.
+For security vulnerabilities, follow the private reporting instructions in the
+[Security Policy](https://github.com/adbc-drivers/db2?tab=security-ov-file#readme).
 
 ---
 
@@ -18,14 +41,14 @@ Contributors are expected to adhere to the [Contributor Covenant Code of Conduct
 - CMake 3.18+
 - Ninja build tool
 - IBM Db2 CLI (`clidriver`) — installable via `pip install ibm_db`
-- Python 3.9+ with `pyarrow` and `adbc-driver-manager`
+- Python 3.11+ with `pyarrow` and `adbc-driver-manager`
 
 ### 2. Environment Setup
 
 ```bash
 # Clone the repository
-git clone https://github.com/iawanish/adbc.git
-cd adbc
+git clone https://github.com/adbc-drivers/db2.git
+cd db2
 
 # Optional: Set environment explicitly for C++ CLI builds (or let CMake auto-discover from ibm_db)
 eval "$(bash ci/scripts/ibm-db-env.sh)"
@@ -50,13 +73,16 @@ cmake --build build
 #### Python Wheel / Development Mode
 
 ```bash
-# Install in editable mode for Python development
-pip install --no-build-isolation -e python/
+# The shared CMake build above stages the native library in the Python package.
+python -m pip install -e "./python[test]"
 ```
 
 ---
 
 ## Coding Standards
+
+Use a Conventional Commits title for pull requests, such as `fix: preserve null values`.
+The squash merge uses the PR title and description.
 
 Code in `c/driver/db2/` follows the **IBM Db2 C++ Coding Standards**:
 
@@ -77,13 +103,16 @@ Code in `c/driver/db2/` follows the **IBM Db2 C++ Coding Standards**:
 Before submitting a pull request, ensure all tests pass:
 
 ```bash
-# 1. Run offline C++ unit tests (52 tests)
+# 1. Run offline C++ unit tests
 build/c/driver/db2/adbc-driver-db2-test
 
-# 2. Run live ADBC validation suite (requires ADBC_DB2_TEST_URI)
-export ADBC_DB2_TEST_URI="DATABASE=testdb;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP;UID=db2user;PWD=password"
+# 2. Run live ADBC validation against a local test instance
+export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
+docker compose up --detach --wait db2-test
+export ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh)"
 build/c/driver/db2/adbc-driver-db2-validation-test
 
 # 3. Run benchmarks
 build/c/driver/db2/adbc-db2-benchmark
+docker compose down --volumes
 ```

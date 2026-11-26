@@ -1,3 +1,19 @@
+<!--
+  Copyright (c) 2026 ADBC Drivers Contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
 # IBM Db2 ADBC Driver
 
 Query **IBM Db2** from Python, R, Go, C++, and any other language with an [ADBC](https://arrow.apache.org/adbc/) driver manager. Query results arrive as **Apache Arrow**, landing straight into PyArrow, Pandas, or Polars with zero row-by-row conversion overhead.
@@ -13,7 +29,7 @@ The driver is a C++17 native shared library leveraging the IBM Db2 Call Level In
 | **Connections** | TCP/IP (`PROTOCOL=TCPIP`) and Encrypted TLS/SSL (`SECURITY=SSL`) |
 | **Authentication** | Standard Db2 credentials (`UID` / `PWD`), Kerberos, and Client SSL Certificates / Key Database (`.kdb`, `.arm`, `.sth`) |
 | **Target Databases** | IBM Db2 on Linux, UNIX, and Windows (LUW) 11.5 / 12.1+, Db2 for z/OS, and Db2 on Cloud |
-| **Platforms** | Linux x86_64/aarch64 (glibc 2.28+), macOS arm64/x86_64 |
+| **Published Python wheels** | Linux x86_64, macOS 15+ on Apple Silicon, and Windows x64 |
 | **ADBC Standard** | ADBC 1.0.0 / 1.1.0 C API (see [Feature & Type Support](#feature--type-support)) |
 
 ---
@@ -22,26 +38,23 @@ The driver is a C++17 native shared library leveraging the IBM Db2 Call Level In
 
 ### 1. Prerequisites & Installation
 
-The native driver depends on the Db2 CLI driver (`clidriver`), which is automatically provided by `ibm_db`.
+Install the stable release on Python 3.11 or newer. The `dbapi` extra includes PyArrow and pandas. The `ibm_db` dependency supplies the Db2 CLI runtime.
 
 ```bash
-# 1. Build binary wheel from local source (automatically handles all build dependencies)
-pip wheel python/ -w dist/
-
-# 2. Install the built wheel
-pip install dist/adbc_driver_ibm_db2-*.whl
-
-# Or, from PyPI (beta pre-release, so --pre is required):
-pip install --pre adbc-driver-ibm-db2
+python -m pip install "adbc-driver-ibm-db2[dbapi]"
 ```
 
 ### 2. Run a Query
 
+Set `DB2_URI` to your Db2 CLI connection string. It should include the database, host, port, user and password for your instance.
+
 ```python
+import os
+
 import adbc_driver_ibm_db2
 import pyarrow as pa
 
-uri = "DATABASE=testdb;HOSTNAME=localhost;PORT=50000;PROTOCOL=TCPIP;UID=db2inst1;PWD=password"
+uri = os.environ["DB2_URI"]
 
 with adbc_driver_ibm_db2.connect(uri) as conn:
     with conn.cursor() as cur:
@@ -132,11 +145,11 @@ with adbc_driver_ibm_db2.connect(
 Connect securely to SSL-enabled Db2 instances using server certificates (`.arm`) or IBM GSKit key databases (`.kdb`):
 
 ```python
+import os
+
 import adbc_driver_ibm_db2
 
-ssl_uri = (
-    "DATABASE=testdb;HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP;UID=db2inst1;PWD=secret"
-)
+ssl_uri = os.environ["DB2_URI"]  # Use the server's TLS listener port.
 
 conn = adbc_driver_ibm_db2.connect(
     ssl_uri,
@@ -259,14 +272,15 @@ Pass these options in `db_kwargs` or `conn_kwargs`:
 
 Install [Pixi](https://pixi.sh), a C++17 compiler, and Docker (for live tests
 and manylinux release builds). On Linux, install `libxml2` and `libpam0g`;
-on Windows, install Visual Studio C++ tools. UTF-16 conversion uses the
-vendored simdutf library on all platforms.
+on Windows, install Visual Studio C++ tools. CMake uses an installed simdutf
+library or builds the pinned version from source.
 
 ```bash
 pixi run make
 bash ci/scripts/run-local-tests.sh unit
 
 # Start Db2, then run all C++ tests against it.
+export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --detach --wait db2-test
 bash ci/scripts/run-local-tests.sh all
 docker compose down --volumes
@@ -281,9 +295,11 @@ Clidriver is required at runtime and is not bundled in native driver packages.
 The shared library is placed in `build/libadbc_driver_db2.so` (`.dylib` on
 macOS, `.dll` on Windows). CMake trees are separated by build mode and target.
 The local runner supports `unit`, `validate` (C++ ADBC validation), `cpp`/`all`
-(all C++ suites), and `build`. Live tests use the Compose credentials by default;
-set `ADBC_DB2_TEST_URI` to use another database. Existing `DB2_USE_SSL` and
-`DB2_SSL_CERT` options remain available.
+(all C++ suites), and `build`. Keep `DB2INST1_PASSWORD` in the same shell for
+the lifetime of the Compose instance. Its port is bound to `127.0.0.1`.
+Set `ADBC_DB2_TEST_URI` to use another database. For a local TLS keystore,
+set `DB2_SSL_KEYDB_PW` when creating it and reuse that value when reopening it.
+The local runner accepts `DB2_USE_SSL` and `DB2_SSL_CERT` for the Compose instance.
 
 For native package builds and checks on Linux:
 
@@ -338,8 +354,9 @@ the DLL is under `build/cmake/c/driver/db2/Debug/`.
 To run the integration and C++ validation suites on Linux:
 
 ```bash
+export DB2INST1_PASSWORD="$(openssl rand -hex 16)"
 docker compose up --detach --wait db2-test
-export ADBC_DB2_TEST_URI='DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP'
+export ADBC_DB2_TEST_URI="$(ci/scripts/db2-test-uri.sh)"
 ctest --test-dir build/cmake -L '^driver-db2-(integration|validation)$' --output-on-failure
 docker compose down --volumes
 ```
@@ -359,14 +376,22 @@ Python wheel Packaging and Release remain separate workflows.
 
 ### 2. Build Python Wheel
 
-```bash
-pip wheel python/ -w dist/
-# or: python -m build --wheel python/ -o dist/
+From the repository root, build the shared driver first. CMake stages the
+library in `python/adbc_driver_ibm_db2/` on Linux, macOS and Windows. The
+`pixi run make` command above does this, as does building the
+`adbc_driver_db2_shared` target in a configured CMake build.
 
-pip install dist/adbc_driver_ibm_db2-*.whl
+```bash
+python -m pip wheel --no-deps ./python --wheel-dir dist/
+python -m pip install dist/adbc_driver_ibm_db2-*.whl
 ```
 
 ---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, bug reports,
+feature requests and private security reporting.
 
 ## License
 

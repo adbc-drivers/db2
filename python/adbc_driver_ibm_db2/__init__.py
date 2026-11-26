@@ -226,8 +226,8 @@ def connect(
     Parameters
     ----------
     uri:
-        Db2 CLI DSN connection string, e.g.
-        ``"DATABASE=testdb;UID=user;PWD=pass;HOSTNAME=host;PORT=50000;PROTOCOL=TCPIP"``
+        Db2 CLI connection string for your database, including any required
+        authentication options.
     driver:
         Explicit path to ``libadbc_driver_db2.dylib`` / ``.so``.
         Defaults to the bundled library, or the ``ADBC_DB2_DRIVER``
@@ -247,11 +247,10 @@ def connect(
     --------
     Plain TCP connection::
 
+        import os
         import adbc_driver_ibm_db2
-        conn = adbc_driver_ibm_db2.connect(
-            "DATABASE=testdb;UID=db2user;PWD=secret;"
-            "HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
-        )
+
+        conn = adbc_driver_ibm_db2.connect(os.environ["DB2_URI"])
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM SYSIBM.SYSDUMMY1")
             print(cur.fetchone())
@@ -260,8 +259,7 @@ def connect(
     SSL connection::
 
         conn = adbc_driver_ibm_db2.connect(
-            "DATABASE=testdb;UID=db2user;PWD=secret;"
-            "HOSTNAME=db2host;PORT=50001;PROTOCOL=TCPIP",
+            os.environ["DB2_URI"],  # Use the server's TLS listener port.
             db_kwargs={
                 adbc_driver_ibm_db2.DatabaseOptions.SSL_SECURITY:    "SSL",
                 adbc_driver_ibm_db2.DatabaseOptions.SSL_SERVER_CERT: "/etc/db2/server.arm",

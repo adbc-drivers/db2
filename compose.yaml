@@ -21,7 +21,7 @@ services:
     environment:
       LICENSE: accept
       DB2INSTANCE: db2inst1
-      DB2INST1_PASSWORD: password
+      DB2INST1_PASSWORD: "${DB2INST1_PASSWORD:?Set DB2INST1_PASSWORD for the test instance}"
       DBNAME: testdb
     healthcheck:
       # Db2 accepts connections before setup finishes restarting the instance.
@@ -33,4 +33,4 @@ services:
       retries: 20
       start_period: 180s
     ports:
-      - "50000:50000"
+      - "127.0.0.1:50000:50000"

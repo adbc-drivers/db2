@@ -30,8 +30,9 @@ build_dir="${repo_root}/build/ci-test-${platform}-${arch}"
 ctest --test-dir "$build_dir" --build-config Debug -L '^driver-db2$' --output-on-failure --no-tests=error
 
 # CI starts the service on Linux only. Local users opt in with a URI.
-if [[ "$platform" == linux && "${GITHUB_ACTIONS:-false}" == true ]]; then
-  export ADBC_DB2_TEST_URI="${ADBC_DB2_TEST_URI:-DATABASE=testdb;UID=db2inst1;PWD=password;HOSTNAME=127.0.0.1;PORT=50000;PROTOCOL=TCPIP}"
+if [[ "$platform" == linux && "${GITHUB_ACTIONS:-false}" == true && -z "${ADBC_DB2_TEST_URI:-}" ]]; then
+  ADBC_DB2_TEST_URI="$("$repo_root/ci/scripts/db2-test-uri.sh")"
+  export ADBC_DB2_TEST_URI
 fi
 if [[ -n "${ADBC_DB2_TEST_URI:-}" ]]; then
   ctest --test-dir "$build_dir" --build-config Debug \
