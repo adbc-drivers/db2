@@ -51,7 +51,9 @@ pip install adbc-driver-ibm-db2
 ```python
 import adbc_driver_ibm_db2
 
-conn_str = "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
+conn_str = (
+    "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
+)
 conn = adbc_driver_ibm_db2.connect(conn_str)
 
 with conn.cursor() as cur:
