@@ -29,9 +29,25 @@
 # makes setuptools emit a cpXY-cpXY-<platform> tag, so we override the tag
 # below to keep the wheel Python-version independent.
 
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from setuptools import setup
 from setuptools.command.bdist_wheel import bdist_wheel
 from setuptools.dist import Distribution
+from setuptools.errors import SetupError
+
+PROJECT_DIR = Path(__file__).resolve().parent
+
+# PEP 639 license files must be inside the Python project. Copy from the
+# checkout atomically. An unpacked sdist already includes these files.
+if (PROJECT_DIR.parent / "adbc-make.toml").is_file():
+    with TemporaryDirectory(dir=PROJECT_DIR) as staging:
+        for name in ("LICENSE.txt", "NOTICE.txt"):
+            staged = Path(staging) / name
+            shutil.copyfile(PROJECT_DIR.parent / name, staged)
+            staged.replace(PROJECT_DIR / name)
 
 
 class BinaryDistribution(Distribution):
@@ -43,6 +59,23 @@ class BinaryDistribution(Distribution):
 
 class PlatformWheel(bdist_wheel):
     """Tag the wheel py3-none-<platform> instead of cpXY-cpXY-<platform>."""
+
+    def run(self):
+        platform = self.get_tag()[2]
+        if platform.startswith("win"):
+            names = ("libadbc_driver_db2.dll", "adbc_driver_db2.dll")
+        elif platform.startswith("macosx"):
+            names = ("libadbc_driver_db2.dylib",)
+        else:
+            names = ("libadbc_driver_db2.so",)
+
+        package = PROJECT_DIR / "adbc_driver_ibm_db2"
+        if not any((package / name).is_file() for name in names):
+            raise SetupError(
+                f"Missing native Db2 driver for {platform} in {package}. "
+                "Build the shared CMake target adbc_driver_db2_shared before building the wheel."
+            )
+        super().run()
 
     def get_tag(self):
         _, _, plat = super().get_tag()

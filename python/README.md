@@ -1,3 +1,19 @@
+<!--
+  Copyright (c) 2026 ADBC Drivers Contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
 # adbc-driver-ibm-db2
 
 [ADBC](https://arrow.apache.org/adbc/) (Arrow Database Connectivity) driver for
@@ -35,9 +51,10 @@ pip install adbc-driver-ibm-db2
 ```python
 import adbc_driver_ibm_db2
 
-conn = adbc_driver_ibm_db2.connect(
+conn_str = (
     "DATABASE=testdb;UID=db2user;PWD=secret;HOSTNAME=db2host;PORT=50000;PROTOCOL=TCPIP"
 )
+conn = adbc_driver_ibm_db2.connect(conn_str)
 
 with conn.cursor() as cur:
     cur.execute("SELECT 1 FROM SYSIBM.SYSDUMMY1")
@@ -138,10 +155,13 @@ When loading data with `adbc_ingest`, Arrow `bool` columns are created as
 
 ## Building from source
 
+From the repository root, build the native shared driver first. CMake stages it
+in `python/adbc_driver_ibm_db2/`. See the [native build instructions](https://github.com/adbc-drivers/db2#build-from-source).
+
 ```bash
-# Build the native driver first (see the repository README), then:
-pip wheel python/ -w dist/
-pip install dist/adbc_driver_ibm_db2-*.whl
+pixi run make
+python -m pip wheel --no-deps ./python --wheel-dir dist/
+python -m pip install dist/adbc_driver_ibm_db2-*.whl
 ```
 
 ## Links

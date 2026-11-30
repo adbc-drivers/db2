@@ -33,4 +33,4 @@ services:
       retries: 20
       start_period: 180s
     ports:
-      - "50000:50000"
+      - "127.0.0.1:50000:50000"
