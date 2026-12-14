@@ -279,6 +279,203 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+
+  # Build one universal wheel for Linux ppc64le.
+  # Uses the native driver downloaded from the CDN.
+  package-ppc64le:
+    name: Package linux_ppc64le (CPython 3.11-3.14)
+    needs: authorize
+    runs-on: YOUR_PPC64LE_RUNNER
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      # Install all four Python versions on the Power runner.
+      - name: Set up CPython 3.11
+        uses: ibm/setup-pz@v6
+        with:
+          architecture: ppc64le
+          python-version: '3.11.9'
+
+      - name: Set up CPython 3.12
+        uses: ibm/setup-pz@v6
+        with:
+          architecture: ppc64le
+          python-version: '3.12.9'
+
+      - name: Set up CPython 3.13
+        uses: ibm/setup-pz@v6
+        with:
+          architecture: ppc64le
+          python-version: '3.13.9'
+
+      - name: Set up CPython 3.14
+        uses: ibm/setup-pz@v6
+        with:
+          architecture: ppc64le
+          python-version: '3.14.3'
+
+      - name: Verify runner architecture
+        run: |
+          set -euo pipefail
+          uname -a
+          test "$(uname -s)" = "Linux"
+          test "$(uname -m)" = "ppc64le"
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            gcc \
+            g++ \
+            curl \
+            unzip \
+            patchelf \
+            binutils \
+            pkg-config \
+            libssl-dev \
+            zlib1g-dev \
+            libffi-dev \
+            libbz2-dev \
+            liblzma-dev \
+            libreadline-dev \
+            libsqlite3-dev \
+            libxml2-dev \
+            libpam0g-dev \
+            libnuma-dev \
+            libedit-dev \
+            python3-pip
+
+      # Download the native Db2 ADBC driver from the same CDN index
+      # used by the existing package job.
+      - name: Download native ppc64le driver from CDN
+        env:
+          VERSION: ${{ inputs.native_version }}
+          PLATFORM: linux_ppc64le
+        run: |
+          set -euo pipefail
+
+          python3 -m pip install --user --upgrade pyyaml
+
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import tarfile
+          import urllib.request
+          import yaml
+
+          base = os.environ["CDN_BASE_URL"].rstrip("/")
+          driver = os.environ["DRIVER"]
+          version = os.environ["VERSION"]
+          platform = os.environ["PLATFORM"]
+
+          with urllib.request.urlopen(f"{base}/index.yaml", timeout=60) as r:
+              index = yaml.safe_load(r)
+
+          entry = next(
+              (d for d in index["drivers"] if d["path"] == driver),
+              None,
+          )
+          if entry is None:
+              raise SystemExit(f"Driver '{driver}' not found in CDN index")
+
+          wanted = version.lstrip("v")
+          pkg = next(
+              (
+                  p for p in entry["pkginfo"]
+                  if str(p["version"]).lstrip("v") == wanted
+              ),
+              None,
+          )
+          if pkg is None:
+              raise SystemExit(f"Version {version} not found in CDN index")
+
+          item = next(
+              (p for p in pkg["packages"] if p["platform"] == platform),
+              None,
+          )
+          if item is None:
+              available = [p["platform"] for p in pkg["packages"]]
+              raise SystemExit(
+                  f"No {platform} package for {version}. Available: {available}"
+              )
+
+          url = f"{base}/{item['url']}"
+          print("Downloading:", url)
+
+          os.makedirs("downloaded", exist_ok=True)
+          archive = os.path.join(
+              "downloaded",
+              os.path.basename(item["url"]),
+          )
+          urllib.request.urlretrieve(url, archive)
+
+          expected = item["hash"].split(":", 1)[1]
+          with open(archive, "rb") as f:
+              actual = hashlib.sha256(f.read()).hexdigest()
+
+          if actual != expected:
+              raise SystemExit(
+                  f"SHA256 mismatch: expected {expected}, got {actual}"
+              )
+
+          print("SHA256 verified:", actual)
+
+          os.makedirs("extracted", exist_ok=True)
+          with tarfile.open(archive) as t:
+              t.extractall("extracted", filter="data")
+          PY
+
+          test -f extracted/libadbc_driver_db2.so
+          ls -lh extracted/libadbc_driver_db2.so
+
+      # The script uses this Python for the final wheel build.
+      # The four CPython interpreters above are found separately
+      # in RUNNER_TOOL_CACHE.
+      - name: Install wheel build tools
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user build auditwheel
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Calls your existing script.
+      # It builds the manager extensions for CPython 3.11-3.14,
+      # stages ibm_db and Db2 CLI Driver 12.1.4, and packages
+      # everything with the downloaded native ADBC driver.
+      - name: Build universal ppc64le wheel
+        env:
+          PYTHON: python3
+        run: |
+          set -euo pipefail
+
+          bash ci/scripts/build-ppc64le-wheel.sh \
+            extracted/libadbc_driver_db2.so
+
+          echo "Generated wheel:"
+          ls -lh dist/
+
+          test "$(find dist -maxdepth 1 -name '*.whl' | wc -l)" -eq 1
+
+      - name: Validate ppc64le wheel
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user twine
+          python3 -m twine check dist/*.whl
+
+      - name: Upload ppc64le wheel
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: db2-adbc-wheel-linux_ppc64le
+          path: dist/*.whl
+          if-no-files-found: error
+
+
   # Install the per-platform wheel on every supported Python and run the offline
   # test-suite in python/tests against the INSTALLED wheel (not the source tree).
   # Publishing waits for this job.
@@ -357,9 +554,67 @@ jobs:
           python -c "import adbc_driver_ibm_db2 as d; print(d.__version__, d.__file__)"
           python -m pytest -v -p no:cacheprovider --rootdir="$TEST_DIR" .
 
+
+  test-ppc64le-wheels:
+    name: Test ppc64le wheel / Python ${{ matrix.python-version }}
+    needs: package-ppc64le
+    runs-on: YOUR_PPC64LE_RUNNER
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: '3.11.9'
+          - python-version: '3.12.9'
+          - python-version: '3.13.9'
+          - python-version: '3.14.3'
+
+    steps:
+      - name: Checkout tests
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: python/tests
+
+      - name: Set up Python
+        uses: ibm/setup-pz@v6
+        with:
+          architecture: ppc64le
+          python-version: ${{ matrix.python-version }}
+
+      - name: Download ppc64le wheel
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: db2-adbc-wheel-linux_ppc64le
+          path: dist/
+
+      - name: Install runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpam0g libxml2 libnuma1
+
+      - name: Install wheel and test dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+          python -m pip install "$(find dist -name '*.whl' -print -quit)[dbapi]"
+
+      - name: Run tests against installed wheel
+        env:
+          TEST_DIR: ${{ runner.temp }}/wheel-tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$TEST_DIR"
+          cp python/tests/*.py "$TEST_DIR/"
+          cd "$TEST_DIR"
+          python -c "import adbc_driver_ibm_db2 as d; print(d.__version__, d.__file__)"
+          python -m pytest -v -p no:cacheprovider --rootdir="$TEST_DIR" .
+
+
   collect-wheels:
-    name: Collect all three platform wheels
-    needs: package
+    name: Collect all four platform wheels
+    needs: [package, package-ppc64le]
     runs-on: ubuntu-latest
 
     steps:
@@ -374,8 +629,8 @@ jobs:
         run: |
           ls -lh all-wheels/
           COUNT=$(find all-wheels -maxdepth 1 -name "*.whl" | wc -l)
-          if [ "$COUNT" -ne 3 ]; then
-            echo "Expected 3 wheels, but found $COUNT"
+          if [ "$COUNT" -ne 4 ]; then
+            echo "Expected 4 wheels, but found $COUNT"
             exit 1
           fi
 
@@ -390,7 +645,7 @@ jobs:
   # file python-package-from-cdn.yml and the "testpypi" Environment.
   publish-testpypi:
     name: Publish to TestPyPI
-    needs: [collect-wheels, test-wheels]
+    needs: [collect-wheels, test-wheels, test-ppc64le-wheels]
     if: inputs.publish_to_testpypi
     runs-on: ubuntu-latest
     environment:
@@ -419,7 +674,7 @@ jobs:
   # ---------------------------------------------------------------------------
   publish-pypi:
     name: Publish to PyPI
-    needs: [collect-wheels, test-wheels]
+    needs: [collect-wheels, test-wheels, test-ppc64le-wheels]
     if: inputs.publish_to_pypi
     runs-on: ubuntu-latest
     environment:
