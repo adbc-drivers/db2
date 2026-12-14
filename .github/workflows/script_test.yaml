@@ -56,11 +56,14 @@ jobs:
   test:
     name: "Test/${{ matrix.platform }}_${{ matrix.arch }}"
     runs-on: ${{ matrix.runner }}
+    env:
+      COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
     strategy:
       fail-fast: true
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
+          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     permissions:
@@ -68,7 +71,7 @@ jobs:
       packages: read
     steps:
       - name: free up disk space
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.arch != 'ppc64le'
         run: |
           # Preinstalled tools use a lot of disk space, free up some space
           # https://github.com/actions/runner-images/issues/2840
@@ -117,7 +120,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: .
         run: |
-          if [[ -f compose.yaml ]]; then
+          if [[ -f "$COMPOSE_FILE" ]]; then
             if ! docker compose up --detach --wait db2-test; then
               echo "Service failed to start"
               echo "Logs:"
@@ -337,6 +340,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
+          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     permissions:
@@ -480,6 +484,8 @@ jobs:
   test-packages:
     name: "Test Packages/${{ matrix.platform }}_${{ matrix.arch }}"
     runs-on: ${{ matrix.runner }}
+    env:
+      COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
     needs:
       - package
     strategy:
@@ -488,6 +494,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
+          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     steps:
@@ -538,6 +545,19 @@ jobs:
             source .env.ci
           fi
           set +a
+
+      - name: Start Test Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          if ! docker compose up --detach --wait db2-test; then
+            echo "Service failed to start"
+            docker compose logs db2-test
+            exit 1
+          fi
+
+      - name: Test Package
+        working-directory: .
+        run: |
           pixi run pytest -vs ci/test_package.py
 
 
