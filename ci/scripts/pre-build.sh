@@ -16,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  printf 'usage: %s <test|release> <linux|macos|windows> <amd64|arm64>\n' "$0" >&2
+  printf 'usage: %s <test|release> <linux|macos|windows> <amd64|arm64|ppc64le>\n' "$0" >&2
   exit 2
 fi
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

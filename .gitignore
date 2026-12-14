@@ -49,10 +49,15 @@ arrow_update_drop_test.py
 # Internal agent & session context
 .bob/
 _context/
-
 # Generated developer environments and build metadata
 .pixi/
 .doit.db*
 __pycache__/
 .pytest_cache/
 validation-report*.xml
+
+# Generated at build time on ppc64le (python/setup.py vendors the driver manager)
+python/adbc_driver_manager/
+python/*-adbc-driver-manager.txt
+python/_ibm_db_stage/
+python/LICENSE-ibm_db.txt
