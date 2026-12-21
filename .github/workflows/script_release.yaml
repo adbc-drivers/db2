@@ -55,7 +55,7 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
     env:
       COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
     permissions:
@@ -335,7 +335,7 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
     permissions:
       contents: read
       packages: read
@@ -486,7 +486,7 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
     env:
     COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
 

@@ -285,7 +285,7 @@ jobs:
   package-ppc64le:
     name: Package linux_ppc64le (CPython 3.11-3.14)
     needs: authorize
-    runs-on: YOUR_PPC64LE_RUNNER
+    runs-on: ubuntu-26.04-ppc64le-p10
     timeout-minutes: 120
 
     steps:
@@ -558,7 +558,7 @@ jobs:
   test-ppc64le-wheels:
     name: Test ppc64le wheel / Python ${{ matrix.python-version }}
     needs: package-ppc64le
-    runs-on: YOUR_PPC64LE_RUNNER
+    runs-on: ubuntu-26.04-ppc64le-p10
 
     strategy:
       fail-fast: false

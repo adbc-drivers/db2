@@ -130,7 +130,7 @@ jobs:
   # This job builds one wheel containing CPython 3.11, 3.12, 3.13 and 3.14.
   python-wheel-ppc64le:
     name: Build & Verify Wheel (Linux ppc64le)
-    runs-on: YOUR_PPC64LE_RUNNER
+    runs-on: ubuntu-26.04-ppc64le-p10
 
     steps:
       - name: Check out repository

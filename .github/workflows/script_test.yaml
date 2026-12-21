@@ -63,7 +63,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     permissions:
@@ -340,7 +340,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     permissions:
@@ -494,7 +494,7 @@ jobs:
       matrix:
         include:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
-          - { platform: linux, arch: ppc64le, runner: YOUR_PPC64LE_RUNNER }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
     steps:
