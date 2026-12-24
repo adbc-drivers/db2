@@ -161,25 +161,25 @@ jobs:
       # Install all four prebuilt Python interpreters from IBM.
       # The wheel build script locates them in the runner tool cache.
       - name: Set up Python 3.11
-        uses: ibm/setup-pz@v6
+        uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
           python-version: "3.11.9"
 
       - name: Set up Python 3.12
-        uses: ibm/setup-pz@v6
+        uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
           python-version: "3.12.9"
 
       - name: Set up Python 3.13
-        uses: ibm/setup-pz@v6
+        uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
           python-version: "3.13.9"
 
       - name: Set up Python 3.14
-        uses: ibm/setup-pz@v6
+        uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
           python-version: "3.14.3"
