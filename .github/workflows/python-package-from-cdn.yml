@@ -299,25 +299,25 @@ jobs:
         uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
-          python-version: '3.11.9'
+          python-version: '3.11.17'
 
       - name: Set up CPython 3.12
         uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
-          python-version: '3.12.9'
+          python-version: '3.12.15'
 
       - name: Set up CPython 3.13
         uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
-          python-version: '3.13.9'
+          python-version: '3.13.16'
 
       - name: Set up CPython 3.14
         uses: IBM/setup-python-pz@4ca38bfac8eac147e9c7aad9ab246f68655afb36  # v6
         with:
           architecture: ppc64le
-          python-version: '3.14.3'
+          python-version: '3.14.8'
 
       - name: Verify runner architecture
         run: |
@@ -564,10 +564,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - python-version: '3.11.9'
-          - python-version: '3.12.9'
-          - python-version: '3.13.9'
-          - python-version: '3.14.3'
+          - python-version: '3.11.17'
+          - python-version: '3.12.15'
+          - python-version: '3.13.16'
+          - python-version: '3.14.8'
 
     steps:
       - name: Checkout tests
