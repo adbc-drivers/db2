@@ -55,12 +55,15 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
+    env:
+      COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
     permissions:
       contents: read
       packages: read
     steps:
       - name: free up disk space
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.arch != 'ppc64le'
         run: |
           # Preinstalled tools use a lot of disk space, free up some space
           # https://github.com/actions/runner-images/issues/2840
@@ -109,7 +112,9 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: .
         run: |
-          if [[ -f compose.yaml ]]; then
+          if [[ -f "$COMPOSE_FILE" ]]; then
+            echo "Starting dependencies using $COMPOSE_FILE"
+
             if ! docker compose up --detach --wait db2-test; then
               echo "Service failed to start"
               echo "Logs:"
@@ -330,6 +335,7 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
     permissions:
       contents: read
       packages: read
@@ -480,6 +486,10 @@ jobs:
           - { platform: linux, arch: amd64, runner: ubuntu-latest }
           - { platform: macos, arch: arm64, runner: macos-latest }
           - { platform: windows, arch: amd64, runner: windows-latest }
+          - { platform: linux, arch: ppc64le, runner: ubuntu-26.04-ppc64le-p10 }
+    env:
+    COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
+
     steps:
       # for now, install dbc from main
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -512,6 +522,13 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
           submodules: 'recursive'
+      - name: Start ppc64le Db2 test instance
+        if: matrix.arch == 'ppc64le'
+        working-directory: .
+        run: |
+         echo "Starting Db2 using ${COMPOSE_FILE}"
+         test -f "${COMPOSE_FILE}"
+         docker compose up --detach --wait db2-test
       - name: load package
         working-directory: .
         run: |

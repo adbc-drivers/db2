@@ -16,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'usage: %s <linux|macos|windows> <amd64|arm64>\n' "$0" >&2
+  printf 'usage: %s <linux|macos|windows> <amd64|arm64|ppc64le>\n' "$0" >&2
   exit 2
 fi
 
@@ -24,6 +24,7 @@ platform="$1"
 arch="$2"
 case "${platform}/${arch}" in
   linux/amd64) archive=linuxx64_odbc_cli.tar.gz; library=lib/libdb2.so ;;
+  linux/ppc64le) archive=ppc64le_odbc_cli.tar.gz; library=lib/libdb2.so ;;
   macos/arm64) archive=macarm64_odbc_cli.tar.gz; library=lib/libdb2.dylib ;;
   windows/amd64) archive=ntx64_odbc_cli.zip; library=lib/db2cli64.lib ;;
   *) printf 'unsupported clidriver target: %s/%s\n' "$platform" "$arch" >&2; exit 2 ;;

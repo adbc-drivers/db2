@@ -331,7 +331,8 @@ Result<Option> Db2Connection::GetOption( std::string_view key )
                 "[Db2] GetOption: connection is not initialized" ) );
         }
         /* SQL_ATTR_CURRENT_SCHEMA can be empty when no explicit schema was set.
-         * Query the special register to obtain the effective server value. */
+         * Query the special register to obtain the effective server value.
+         * RTRIM removes the blank padding some servers add to the schema name. */
         SQLHSTMT stmt = SQL_NULL_HSTMT;
         SQLRETURN rc = SQLAllocHandle( SQL_HANDLE_STMT, hdbc_, &stmt );
         if( rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO )
@@ -341,7 +342,7 @@ Result<Option> Db2Connection::GetOption( std::string_view key )
                                     hdbc_,
                                     "[Db2] GetOption: allocate schema query failed" ) );
         }
-        SQLCHAR query[] = "VALUES CURRENT SCHEMA";
+        SQLCHAR query[] = "VALUES RTRIM( CURRENT SCHEMA )";
         rc = SQLExecDirect( stmt, query, SQL_NTS );
         if( rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO )
         {

@@ -50,9 +50,14 @@ classifiers     = [
     "Topic :: Database",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+# On ppc64le there is no adbc-driver-manager wheel, so the wheel bundles it
+# (ci/scripts/build-ppc64le-wheel.sh).  The manager imports typing_extensions
+# only for type checking, so it is not a run-time dependency.
+# The ppc64le wheel also bundles ibm_db and its clidriver (IBM Power wheels for
+# CPython 3.11 - 3.14), so neither is a dependency there.
 dependencies = [
-    "adbc-driver-manager>=1.0.0",
-    "ibm_db>=3.0.0",
+    "adbc-driver-manager>=1.0.0; platform_machine != 'ppc64le'",
+    "ibm_db>=3.0.0; platform_machine != 'ppc64le'",
 ]
 
 [project.optional-dependencies]
@@ -78,7 +83,8 @@ all = [
 # ---------------------------------------------------------------------------
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["adbc_driver_ibm_db2*"]
+include = ["adbc_driver_ibm_db2*", "adbc_driver_manager*"]
 
 [tool.setuptools.package-data]
 "adbc_driver_ibm_db2" = ["*.so*", "*.dylib*", "*.dll*"]
+"adbc_driver_manager" = ["py.typed", "*.pyi", "*.so"]
