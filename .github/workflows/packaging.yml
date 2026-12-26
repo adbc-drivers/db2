@@ -224,7 +224,7 @@ jobs:
       - name: Build Bundled ppc64le Python Wheel
         run: |
           bash ci/scripts/build-ppc64le-wheel.sh \
-            build-native/libadbc_driver_db2.so
+            build-native/c/driver/db2/libadbc_driver_db2.so
 
       - name: Verify Wheel Artifact
         run: |
