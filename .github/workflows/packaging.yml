@@ -199,12 +199,19 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install build auditwheel
 
-      # CMake needs the CLI Driver headers and libraries.
-      # The wheel build script separately lets ibm_db acquire and bundle
-      # its CLI Driver during its first source build.
+      # CMake needs the CLI Driver headers and libraries, so download the
+      # standalone ppc64le CLI Driver for the compile only.  The wheel build
+      # script separately lets ibm_db acquire and bundle its own CLI Driver
+      # during its first source build.
 
       - name: Build Native C++ Driver
+        env:
+          CLIDRIVER_VERSION: v12.1.4
         run: |
+          set -euo pipefail
+
+          IBM_DB_HOME="$(bash ci/scripts/acquire-clidriver.sh linux ppc64le)"
+          export IBM_DB_HOME
           eval "$(bash ci/scripts/ibm-db-env.sh)"
 
           cmake -S . -B build-native \
