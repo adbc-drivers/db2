@@ -31,23 +31,21 @@
 # cp311.cp312.cp313.cp314-none-<plat> (see python/setup.py).
 #
 # ibm_db is bundled too, so the customer needs neither ibm_db nor the IBM Power
-# index. Unlike the previous approach, ibm_db is built from its source
-# distribution for each supported CPython version (3.11 - 3.14).
-#
-# The ibm_db source build downloads the Db2 CLI Driver itself, from
-# .../odbc_cli/${CLIDRIVER_VERSION}/ (default v12.1.4) or from
-# IBM_DB_INSTALLER_URL if that is set.  It does so only when IBM_DB_HOME is
-# unset.  The first Python build therefore runs with IBM_DB_HOME unset and
-# packages the CLI Driver as clidriver/ in its wheel; that copy is kept and
-# staged for the final ADBC wheel.  The remaining Python builds point
-# IBM_DB_HOME at it, and their wheels contain no CLI Driver.
+# index.  It is not built here: IBM publishes prebuilt ibm_db wheels for
+# ppc64le (CPython 3.11 - 3.14) on its Power wheel index.  Each wheel is
+# downloaded, pinned by version and sha256, and unpacked.  A wheel already
+# contains the Db2 CLI Driver (clidriver/) and the libraries it needs
+# (ibm_db.libs/), and its extension finds both through RPATH
+# ($ORIGIN/clidriver/lib:$ORIGIN/ibm_db.libs), so nothing is rewritten.
 #
 # python/_ibm_db_stage/ contains:
 #   - one ibm_db.cpython-3XX-*.so per supported Python version
-#   - shared Python files (ibm_db_dbi.py, ibm_db_ctx.py, certs/)
-#   - the Db2 CLI Driver
+#   - shared Python files (ibm_db_dbi.py, ibm_db_ctx.py, ibm_db_otel.py, certs/)
+#   - the Db2 CLI Driver (clidriver/) and its libraries (ibm_db.libs/)
+#   - the ibm_db licences, including those of the bundled libraries
 #
-# The CLI Driver version is explicitly selected and checked before packaging.
+# Everything except the extension module must be identical in the four wheels;
+# that is verified.  The CLI Driver level is checked before packaging.
 # auditwheel must not graft another copy of libdb2/libDB2xml4c.
 
 set -euo pipefail
@@ -71,14 +69,18 @@ versions=(3.11 3.12 3.13 3.14)
 # installs on RHEL 10 (glibc 2.39) and newer only.
 plat="${PLAT:-manylinux_2_39_ppc64le}"
 
-ibm_db_version="${IBM_DB_VERSION:-3.4.0}"
-
-# Directory name on IBM's download site (.../odbc_cli/<version>/).  It is the
-# three-part "v12.1.4"; "v12.1.4.0" is a 404.
-clidriver_version="${CLIDRIVER_VERSION:-v12.1.4}"
+# Prebuilt ibm_db wheels.  The hashes belong to this version: when changing
+# it, take the new hashes from https://wheels.developerfirst.ibm.com/ppc64le/linux/+simple/ibm-db/
+ibm_db_version=3.4.0
+ibm_db_index="${IBM_DB_INDEX_URL:-https://wheels.developerfirst.ibm.com/ppc64le/linux}"
+declare -A ibm_db_sha256=(
+  [3.11]=4986c1a3a45bbf1db5ed113e4003c8b3974ba4fbefabc28c8f76866152f075dd
+  [3.12]=5c690b63434b27cfae81eb3b0b1ae892a34e3c9a05a065c8095e06378435e5d8
+  [3.13]=0cca0a678486bad2398f7add4411212542398a2e8ad525f9c58f0f99962746c2
+  [3.14]=91acfe525d8cc71e9d58f792380417361380f388941848132d33fcddc34b5905
+)
 
 work="${repo_root}/build/ppc64le-wheel"
-shared_clidriver="${work}/shared-clidriver"
 
 manager_version=1.13.0
 manager_sha256=72d616e43d03b735e4000b653307531a2d1820f1f7e0ce949656f0ab939bd53e
@@ -93,7 +95,7 @@ raw="${repo_root}/dist-raw"
 out="${repo_root}/dist"
 rm -rf "$work" "$raw" "$out" "${py_dir}/build" "${py_dir}"/*.egg-info
 rm -rf "${py_dir}/adbc_driver_manager" "${py_dir}"/*-adbc-driver-manager.txt
-rm -rf "${py_dir}/_ibm_db_stage" "${py_dir}/LICENSE-ibm_db.txt"
+rm -rf "${py_dir}/_ibm_db_stage"
 rm -f "${py_dir}"/adbc_driver_ibm_db2/*.so "${py_dir}"/adbc_driver_ibm_db2/*.dylib
 mkdir -p "$work"
 
@@ -146,37 +148,20 @@ for short in "${versions[@]}"; do
     cp "${unpacked}"/adbc_driver_manager/*.so "${py_dir}/adbc_driver_manager/"
   fi
 
-  # ibm_db for this interpreter: build it from the source distribution.  The
-  # first build lets ibm_db acquire the Db2 CLI Driver itself (honouring
-  # IBM_DB_INSTALLER_URL); that CLI Driver is preserved in ${shared_clidriver}
-  # and the remaining builds reuse it through IBM_DB_HOME.
-  echo "=== ibm_db ${ibm_db_version} (source build) for python ${short}"
-  ibm_log="${work}/ibm_db-build-${short}.log"
+  # ibm_db for this interpreter: IBM's prebuilt wheel, pinned by sha256.
+  # --only-binary refuses a source build; --require-hashes makes the pinned
+  # hash decide which file is accepted whichever index offers it.
+  echo "=== ibm_db ${ibm_db_version} (prebuilt wheel) for python ${short}"
+  ibm_log="${work}/ibm_db-download-${short}.log"
   ibm_wheel_dir="${work}/ibm_db-wheel-${short}"
   mkdir -p "$ibm_wheel_dir"
-  # LDSHARED="gcc -shared" keeps the interpreter's own -Wl,--rpath (the
-  # toolcache lib directory) out of the extension, as for the manager.
-  if [[ -d "${shared_clidriver}/clidriver" ]]; then
-    # Later builds: reuse the CLI Driver.  With IBM_DB_HOME set ibm_db does not
-    # download or package a CLI Driver; it only compiles against this one.
-    IBM_DB_HOME="${shared_clidriver}/clidriver" \
-      CLIDRIVER_VERSION="$clidriver_version" \
-      CFLAGS="-mcpu=power9" CXXFLAGS="-mcpu=power9" \
-      LDSHARED="gcc -shared" PIP_ROOT_USER_ACTION=ignore \
-      "$py" -m pip wheel -v --no-cache-dir --no-deps --no-binary ibm_db \
-      "ibm_db==${ibm_db_version}" -w "$ibm_wheel_dir" > "$ibm_log" 2>&1 \
-      || { tail -30 "$ibm_log" >&2; exit 1; }
-  else
-    # First Python build: IBM_DB_HOME must be unset so that ibm_db downloads
-    # the CLI Driver and packages it as clidriver/ in the wheel.
-    env -u IBM_DB_HOME -u IBM_DB_DIR -u IBM_DB_LIB \
-      CLIDRIVER_VERSION="$clidriver_version" \
-      CFLAGS="-mcpu=power9" CXXFLAGS="-mcpu=power9" \
-      LDSHARED="gcc -shared" PIP_ROOT_USER_ACTION=ignore \
-      "$py" -m pip wheel -v --no-cache-dir --no-deps --no-binary ibm_db \
-      "ibm_db==${ibm_db_version}" -w "$ibm_wheel_dir" > "$ibm_log" 2>&1 \
-      || { tail -30 "$ibm_log" >&2; exit 1; }
-  fi
+  printf 'ibm_db==%s --hash=sha256:%s\n' "$ibm_db_version" "${ibm_db_sha256[$short]}" \
+    > "${work}/ibm_db-${short}-requirements.txt"
+  PIP_ROOT_USER_ACTION=ignore \
+    "$py" -m pip download --no-cache-dir --no-deps --only-binary=:all: --require-hashes \
+    --extra-index-url "$ibm_db_index" \
+    -r "${work}/ibm_db-${short}-requirements.txt" -d "$ibm_wheel_dir" > "$ibm_log" 2>&1 \
+    || { tail -30 "$ibm_log" >&2; exit 1; }
 
   # Unpack with unzip (keeps the executable bits that python -m zipfile drops).
   ibm="${work}/ibm_db-${short}"
@@ -184,34 +169,36 @@ for short in "${versions[@]}"; do
   unzip -q "$ibm_wheel_dir"/ibm_db-*.whl -d "$ibm"
   stage="${py_dir}/_ibm_db_stage"
   mkdir -p "$stage"
-  cp "$ibm"/ibm_db.cpython-*.so "$stage/"
-  # Only the first build has a RUNPATH ($ORIGIN/clidriver/lib); a build with
-  # IBM_DB_HOME set has none.  Give every staged extension the same one.
-  patchelf --set-rpath '$ORIGIN/clidriver/lib' "$stage"/ibm_db.cpython-"${short/./}"-*.so
-  if [[ ! -d "${shared_clidriver}/clidriver" ]]; then
-    # First build: keep the CLI Driver that ibm_db acquired, and take the
-    # files shared by every interpreter.
-    if [[ ! -d "$ibm/clidriver" ]]; then
-      printf 'ibm_db source build did not acquire a CLI Driver; see %s\n' "$ibm_log" >&2
-      exit 1
-    fi
-    mkdir -p "$shared_clidriver"
-    cp -R "$ibm/clidriver" "${shared_clidriver}/clidriver"
-    cp "$ibm"/ibm_db_dbi.py "$ibm"/ibm_db_ctx.py "$stage/"
-    cp -R "$ibm/certs" "$stage/"
-    cp "$(find "$ibm"/ibm_db-*.dist-info -name 'LICENSE*' | head -1)" "${py_dir}/LICENSE-ibm_db.txt"
+  cp "$ibm"/ibm_db.cpython-"${short/./}"-*.so "$stage/"
+  # The extension must find the CLI Driver and its libraries relative to itself.
+  rpath="$(readelf -d "$stage"/ibm_db.cpython-"${short/./}"-*.so | grep -iE 'rpath|runpath' || true)"
+  if [[ "$rpath" != *'$ORIGIN/clidriver/lib'* || "$rpath" != *'$ORIGIN/ibm_db.libs'* ]]; then
+    printf 'unexpected RPATH in the ibm_db %s extension: %s\n' "$short" "${rpath:-none}" >&2
+    exit 1
+  fi
+  if [[ -z "${ibm_ref:-}" ]]; then
+    # First wheel: take the files shared by every interpreter.  Windows-only
+    # files (ibm_db_dll.pth, _ibm_db_register_dll.py) and the test suite are
+    # left out.
+    for item in clidriver ibm_db.libs certs; do
+      [[ -d "$ibm/$item" ]] || { printf 'ibm_db wheel has no %s/\n' "$item" >&2; exit 1; }
+      cp -R "$ibm/$item" "$stage/$item"
+    done
+    cp "$ibm"/ibm_db_dbi.py "$ibm"/ibm_db_ctx.py "$ibm"/ibm_db_otel.py "$stage/"
+    # ibm_db and the libraries in ibm_db.libs have their own licences.
+    mkdir -p "$stage/ibm_db_licenses"
+    cp "$ibm"/ibm_db-*.dist-info/licenses/LICENSE "$ibm"/ibm_db-*.dist-info/BUNDLED_LICENSES.txt \
+      "$ibm"/ibm_db-*.dist-info/UBI_BUNDLED_LICENSES.txt "$stage/ibm_db_licenses/"
     ibm_ref="$ibm"
   else
-    # The builds differ only in the extension module; verify that.
-    for item in ibm_db_dbi.py ibm_db_ctx.py certs; do
+    # The wheels differ only in the extension module; verify that.
+    for item in clidriver ibm_db.libs certs ibm_db_dbi.py ibm_db_ctx.py ibm_db_otel.py; do
       diff -rq "${ibm_ref}/${item}" "${ibm}/${item}" \
-        || { printf 'ibm_db builds differ in %s\n' "$item" >&2; exit 1; }
+        || { printf 'ibm_db wheels differ in %s\n' "$item" >&2; exit 1; }
     done
   fi
 done
-# Db2 CLI driver acquired by the first ibm_db source build.
-echo "=== clidriver (acquired by the first ibm_db source build)"
-cp -R "${shared_clidriver}/clidriver" "${py_dir}/_ibm_db_stage/clidriver"
+echo "=== clidriver (from the ibm_db wheels)"
 level="$(strings -a "${py_dir}/_ibm_db_stage/clidriver/lib/libdb2.so.1" | grep -E '^12\.1\.[0-9]+\.0$' | head -1 || true)"
 if [[ -z "$level" ]]; then
   printf 'staged libdb2.so.1 is not a 12.1.x level\n' >&2
@@ -248,6 +235,16 @@ for f in "$check"/adbc_driver_manager/*.so "$check"/adbc_driver_ibm_db2/*.so; do
 done
 echo "=== libstdc++/libgcc_s resolved for _lib"
 ldd "$check"/adbc_driver_manager/_lib*.so | grep -E 'stdc|gcc_s' || true
+echo "=== ibm_db extensions: every library must resolve inside the wheel (or the system)"
+for f in "$check"/ibm_db.cpython-*.so; do
+  out_ldd="$(ldd "$f")"
+  printf '%s: %s libraries, %s not found\n' "$(basename "$f")" \
+    "$(grep -c '=>' <<<"$out_ldd")" "$(grep -c 'not found' <<<"$out_ldd" || true)"
+  if grep -q 'not found' <<<"$out_ldd"; then
+    grep 'not found' <<<"$out_ldd" >&2
+    fail=1
+  fi
+done
 echo "=== POWER10-only instruction scan (heuristic, 0 expected)"
 for f in "$check"/adbc_driver_manager/*.so "$check"/adbc_driver_ibm_db2/*.so; do
   n="$(objdump -d "$f" | grep -cE '\b(pld|plwa|plbz|plhz|plfd|pstd|pstw|paddi|lxvp|stxvp|xxsetaccz|xxmtacc|xxmfacc)\b' || true)"

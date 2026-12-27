@@ -155,8 +155,7 @@ jobs:
             "${XML_DEV_PKG}" \
             libpam0g-dev \
             unzip \
-            binutils \
-            patchelf
+            binutils
 
       # Install all four prebuilt Python interpreters from IBM.
       # The wheel build script locates them in the runner tool cache.
@@ -200,9 +199,9 @@ jobs:
           python -m pip install build auditwheel
 
       # CMake needs the CLI Driver headers and libraries, so download the
-      # standalone ppc64le CLI Driver for the compile only.  The wheel build
-      # script separately lets ibm_db acquire and bundle its own CLI Driver
-      # during its first source build.
+      # standalone ppc64le CLI Driver for the compile only.  The wheel that
+      # ships bundles the CLI Driver from IBM's prebuilt ibm_db wheels, which
+      # the wheel build script downloads from the IBM Power wheel index.
 
       - name: Build Native C++ Driver
         env:

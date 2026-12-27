@@ -336,7 +336,6 @@ jobs:
             g++ \
             curl \
             unzip \
-            patchelf \
             binutils \
             pkg-config \
             libssl-dev \
@@ -444,10 +443,9 @@ jobs:
           python3 -m pip install --user build auditwheel
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # Calls your existing script.
-      # It builds the manager extensions for CPython 3.11-3.14,
-      # stages ibm_db and Db2 CLI Driver 12.1.4, and packages
-      # everything with the downloaded native ADBC driver.
+      # It builds the manager extensions for CPython 3.11-3.14, stages IBM's
+      # prebuilt ibm_db wheels (which carry Db2 CLI Driver 12.1.4), and
+      # packages everything with the downloaded native ADBC driver.
       - name: Build universal ppc64le wheel
         env:
           PYTHON: python3
