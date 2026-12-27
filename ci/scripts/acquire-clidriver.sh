@@ -54,7 +54,19 @@ else
       mv "${cache_dir}/${archive}.part" "${cache_dir}/${archive}"
     fi
     if [[ "$platform" == windows ]]; then
-      unzip -oq "${cache_dir}/${archive}" -d "$cache_dir" >&2
+      if command -v unzip >/dev/null 2>&1; then
+        unzip -oq "${cache_dir}/${archive}" -d "$cache_dir" >&2
+      else
+        # Newer Windows runner images no longer provide unzip in Git Bash.
+        # Python is always available there and reads zip files.
+        zip_path="${cache_dir}/${archive}"
+        out_path="$cache_dir"
+        if command -v cygpath >/dev/null 2>&1; then
+          zip_path="$(cygpath -w "$zip_path")"
+          out_path="$(cygpath -w "$out_path")"
+        fi
+        python -m zipfile -e "$zip_path" "$out_path" >&2
+      fi
     else
       tar -xzf "${cache_dir}/${archive}" -C "$cache_dir" >&2
     fi
