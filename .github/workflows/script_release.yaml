@@ -488,8 +488,7 @@ jobs:
           - { platform: windows, arch: amd64, runner: windows-latest }
           - { platform: linux, arch: ppc64le, runner: ubuntu-24.04-ppc64le-p10 }
     env:
-    COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
-
+      COMPOSE_FILE: ${{ matrix.arch == 'ppc64le' && 'compose.ppc64le.yaml' || 'compose.yaml' }}
     steps:
       # for now, install dbc from main
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
