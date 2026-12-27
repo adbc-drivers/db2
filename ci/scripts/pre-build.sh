@@ -23,9 +23,12 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Acquire clidriver — fall back to ibm_db pip package when the IBM CDN
 # (public.dhe.ibm.com) is unreachable (e.g. hdm / iawanish org runners).
-if cli_home="$("${repo_root}/ci/scripts/acquire-clidriver.sh" "$2" "$3" 2>/dev/null)"; then
+acquire_err="$(mktemp)"
+if cli_home="$("${repo_root}/ci/scripts/acquire-clidriver.sh" "$2" "$3" 2>"$acquire_err")"; then
   echo "clidriver acquired from CDN: ${cli_home}"
 else
+  echo "acquire-clidriver.sh failed:"
+  cat "$acquire_err"
   echo "CDN unreachable — falling back to pip install ibm_db for clidriver"
   pip install --quiet ibm_db
   cli_home="$(python -c "import ibm_db, os; print(os.path.dirname(os.path.dirname(ibm_db.__file__)) + '/clidriver')" 2>/dev/null || \
