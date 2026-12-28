@@ -16,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'usage: %s <linux|macos|windows> <amd64|arm64>\n' "$0" >&2
+  printf 'usage: %s <linux|macos|windows> <amd64|arm64|ppc64le>\n' "$0" >&2
   exit 2
 fi
 platform="$1"

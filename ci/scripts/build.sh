@@ -16,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  printf 'usage: %s <test|release> <linux|macos|windows> <amd64|arm64>\n' "$0" >&2
+  printf 'usage: %s <test|release> <linux|macos|windows> <amd64|arm64|ppc64le>\n' "$0" >&2
   exit 2
 fi
 mode="$1"
@@ -60,6 +60,11 @@ else
   if [[ "$platform" == macos ]]; then
     extra_args+=("-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-exported_symbol,_Adbc*")
   fi
+fi
+# Pin the POWER9 baseline so the library runs on POWER9 and POWER10 whatever
+# the build host's compiler default is.
+if [[ "$platform" == linux && "$arch" == ppc64le ]]; then
+  extra_args+=("-DCMAKE_C_FLAGS=-mcpu=power9" "-DCMAKE_CXX_FLAGS=-mcpu=power9")
 fi
 
 "${cmake[@]}" -S "$repo_root" -B "$build_dir" \

@@ -31,6 +31,7 @@ esac
 case "$(uname -m)" in
   x86_64|amd64) arch=amd64 ;;
   arm64|aarch64) arch=arm64 ;;
+  ppc64le) arch=ppc64le ;;
   *) printf 'unsupported architecture\n' >&2; exit 2 ;;
 esac
 

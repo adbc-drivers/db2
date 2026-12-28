@@ -16,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'usage: %s <linux|macos|windows> <amd64|arm64>\n' "$0" >&2
+  printf 'usage: %s <linux|macos|windows> <amd64|arm64|ppc64le>\n' "$0" >&2
   exit 2
 fi
 
@@ -24,6 +24,7 @@ platform="$1"
 arch="$2"
 case "${platform}/${arch}" in
   linux/amd64) archive=linuxx64_odbc_cli.tar.gz; library=lib/libdb2.so ;;
+  linux/ppc64le) archive=ppc64le_odbc_cli.tar.gz; library=lib/libdb2.so ;;
   macos/arm64) archive=macarm64_odbc_cli.tar.gz; library=lib/libdb2.dylib ;;
   windows/amd64) archive=ntx64_odbc_cli.zip; library=lib/db2cli64.lib ;;
   *) printf 'unsupported clidriver target: %s/%s\n' "$platform" "$arch" >&2; exit 2 ;;
@@ -53,7 +54,19 @@ else
       mv "${cache_dir}/${archive}.part" "${cache_dir}/${archive}"
     fi
     if [[ "$platform" == windows ]]; then
-      unzip -oq "${cache_dir}/${archive}" -d "$cache_dir" >&2
+      if command -v unzip >/dev/null 2>&1; then
+        unzip -oq "${cache_dir}/${archive}" -d "$cache_dir" >&2
+      else
+        # Newer Windows runner images no longer provide unzip in Git Bash.
+        # Python is always available there and reads zip files.
+        zip_path="${cache_dir}/${archive}"
+        out_path="$cache_dir"
+        if command -v cygpath >/dev/null 2>&1; then
+          zip_path="$(cygpath -w "$zip_path")"
+          out_path="$(cygpath -w "$out_path")"
+        fi
+        python -m zipfile -e "$zip_path" "$out_path" >&2
+      fi
     else
       tar -xzf "${cache_dir}/${archive}" -C "$cache_dir" >&2
     fi
